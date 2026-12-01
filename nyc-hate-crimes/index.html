@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hate crimes in New York City</title>
+<meta name="description" content="Every hate crime the NYPD has confirmed since 2019, by month, motive, precinct, offense and arrest, from the department’s public file.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="house.css?v=1">
+<style>
+  :root{--accent:var(--rose)}
+  .controls{position:sticky;top:0;z-index:50;background:var(--bg);border-top:1px solid var(--line2)}
+  .controls label{display:flex;flex-direction:column;gap:4px;font-size:var(--t-micro);color:var(--fg2)}
+  .controls select{min-width:0;max-width:280px}
+  .controls .showing{margin-left:auto;font-size:var(--t-small);color:var(--fg2);max-width:46ch;text-align:right}
+  .controls .showing b{color:var(--fg)}
+  .chip.reset{align-self:flex-end}
+  @media(max-width:700px){.controls{position:static;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.controls select{width:100%;max-width:none;padding:8px 4px;font-size:13px}
+    .controls .showing{margin-left:0;text-align:left;grid-column:1/-1}.chip.reset{grid-column:1/-1;justify-self:start}}
+
+  .sec h2{margin-bottom:4px}
+  .chart{position:relative;width:100%}
+  .chart svg{display:block;width:100%;height:auto;overflow:visible}
+  .axis text{fill:var(--fg2);font-size:12px;font-family:var(--sans)}
+  .axis line{stroke:var(--grid)}
+  .axis .base{stroke:var(--line)}
+
+  .tip{position:fixed;z-index:1000;pointer-events:none;background:var(--bg2);border:1px solid var(--line);
+    padding:9px 11px;font-size:var(--t-small);line-height:1.45;max-width:300px;display:none;font-variant-numeric:tabular-nums}
+  .tip b{color:var(--fg)}
+  .tip .r{display:grid;grid-template-columns:10px 1fr auto;gap:7px;align-items:center;color:var(--fg2)}
+  .tip .r i{width:10px;height:10px;display:block}
+  .tip .r span:last-child{color:var(--fg);text-align:right}
+  .tip .hd{margin-bottom:4px;color:var(--fg)}
+
+  /* heat grid */
+  .hgwrap{overflow-x:auto}
+  .hg{display:grid;gap:2px;font-size:var(--t-small);min-width:620px;font-variant-numeric:tabular-nums}
+  .hg .h{color:var(--fg2);text-align:center;padding:4px 0;background:none;border:0;font-size:var(--t-small);cursor:pointer;color:var(--fg2)}
+  .hg .h:hover,.hg .h.on{color:var(--fg)}
+  .hg .h.on{box-shadow:inset 0 -2px 0 var(--fg)}
+  .hg .h.nolink{cursor:default}
+  .hg .n{display:flex;align-items:center;gap:8px;padding:5px 10px 5px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-weight:600;background:none;border:0;color:var(--fg);font-size:var(--t-small);text-align:left;cursor:pointer}
+  .hg .n i{width:10px;height:10px;flex:none;display:block}
+  .hg .n:hover{text-decoration:underline;text-underline-offset:3px}
+  .hg .n.sel{box-shadow:inset 3px 0 0 var(--fg);padding-left:8px}
+  .hg .c{display:flex;align-items:center;justify-content:center;min-height:28px;font-size:13px}
+  .hg .tot{font-weight:700}
+  .hg .rule{grid-column:1/-1;height:1px;background:var(--fg);margin:3px 0}
+  .hgnote{font-size:var(--t-small);color:var(--fg2);margin:10px 0 0;max-width:80ch}
+
+  /* map + list */
+  .maprow{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px 44px;align-items:start}
+  @media(max-width:860px){.maprow{grid-template-columns:1fr}}
+  .map path{stroke:var(--bg);stroke-width:.7;cursor:pointer}
+  .map path.hl{stroke:var(--fg);stroke-width:2}
+  .steps{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:var(--t-small);color:var(--fg2);margin-top:8px}
+  .steps span{display:inline-flex;align-items:center;gap:6px}
+  .steps i{width:14px;height:14px;display:inline-block;border:1px solid var(--line2)}
+  .plist .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-top:1px solid var(--line2);cursor:pointer}
+  .plist .row:last-child{border-bottom:1px solid var(--line2)}
+  .plist .row:hover,.plist .row.hl{background:var(--bg2)}
+  .plist .nm{font-weight:700}
+  .plist .num{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+  .plist .sub{grid-column:1/-1;font-size:var(--t-small);color:var(--fg2)}
+  .plist .bar{grid-column:1/-1;height:5px;background:var(--accent);margin-top:3px}
+  .plist .row{padding:7px 0 9px}
+
+  /* bars */
+  .bars .b{display:grid;grid-template-columns:minmax(120px,240px) minmax(0,1fr) 64px;gap:12px;align-items:center;padding:6px 0;border-top:1px solid var(--line2);font-size:15px}
+  .bars .b:last-child{border-bottom:1px solid var(--line2)}
+  .bars .b i{display:block;height:12px}
+  .bars .b u{text-decoration:none;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+  .bars .b small{display:block;font-size:var(--t-micro);color:var(--fg2)}
+  @media(max-width:560px){.bars .b{grid-template-columns:1fr 56px}.bars .b .track{grid-column:1/-1;order:3}}
+
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 48px}
+  @media(max-width:860px){.two{grid-template-columns:1fr}}
+  .note{font-size:var(--t-small);color:var(--fg2);max-width:70ch;margin:10px 0 0}
+  .loading{padding:40px clamp(16px,4vw,48px);color:var(--fg2)}
+  .dl{display:inline-block;font-size:var(--t-small);font-weight:700;border:1px solid var(--fg);padding:9px 13px;color:var(--fg);text-decoration:none;cursor:pointer;background:none}
+  .dl:hover{background:var(--fg);color:var(--bg)}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="strip">
+    <span>Source: <a href="https://data.cityofnewyork.us/Public-Safety/NYPD-Hate-Crimes/bqiq-cu78/about_data">NYPD Hate Crimes</a>, NYC Open Data</span>
+    <span id="span">Loading…</span>
+  </div>
+
+  <header class="head">
+    <h1>Hate crimes in New York City</h1>
+    <p class="finding" id="finding">&nbsp;</p>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <div class="controls" id="controls" hidden>
+    <label>Motive
+      <select id="fBias"></select>
+    </label>
+    <label>Borough
+      <select id="fBoro">
+        <option value="all">All five boroughs</option>
+        <option>Manhattan</option><option>Brooklyn</option><option>Queens</option><option>The Bronx</option><option>Staten Island</option>
+      </select>
+    </label>
+    <label>Year reported
+      <select id="fYear"></select>
+    </label>
+    <button class="chip reset" id="reset" type="button">Clear filters</button>
+    <div class="showing" id="showing"></div>
+  </div>
+
+  <div id="loading" class="loading">Loading the NYPD’s hate crimes file from NYC Open Data…</div>
+
+  <main id="main" hidden>
+    <section class="fig" id="s-trend">
+      <div class="figcap"><span><b>Hate crimes reported each month</b>, by the kind of bias police found</span><span id="trendNote"></span></div>
+      <div class="chart" id="trend"></div>
+      <div class="legend" id="catLegend"></div>
+    </section>
+
+    <section class="sec" id="s-who">
+      <h2>Who was targeted</h2>
+      <p class="aside">Each row is a bias motive as the NYPD records it. Click a motive to filter the whole page to it, or a year to filter by year.</p>
+      <div style="margin:0 0 12px"><button class="chip" id="same" type="button" aria-pressed="true"></button></div>
+      <div class="hgwrap"><div class="hg" id="heat"></div></div>
+      <p class="hgnote" id="heatNote"></p>
+    </section>
+
+    <section class="sec" id="s-where">
+      <h2>Where</h2>
+      <p class="aside" id="whereAside">The file places each complaint in a police precinct, not at an address, so this is as fine as the map can go. Counts are not adjusted for population, and precincts in Midtown and other busy districts draw far more people by day than live there.</p>
+      <div class="maprow">
+        <div>
+          <div class="chart map" id="map"></div>
+          <div class="steps" id="mapKey"></div>
+        </div>
+        <div>
+          <h4 id="plistHead">Precincts with the most hate crimes</h4>
+          <div class="plist" id="plist"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="s-what">
+      <h2>What kind of crime</h2>
+      <p class="aside" id="whatAside"></p>
+      <div class="bars" id="offBars"></div>
+    </section>
+
+    <section class="sec" id="s-arrest">
+      <h2>How often police made an arrest</h2>
+      <p class="aside" id="arrestAside"></p>
+      <div class="two">
+        <div>
+          <h4>Share of hate crimes with at least one arrest, by year reported</h4>
+          <div class="chart" id="arrYear"></div>
+        </div>
+        <div>
+          <h4 id="arrMotHead">By motive</h4>
+          <div class="bars" id="arrMot"></div>
+          <p class="note">Motives with fewer than 20 hate crimes under the current filters are left out.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>The rows behind it</h2>
+      <p class="aside" id="dlAside"></p>
+      <button class="dl" id="dl" type="button">Download these hate crimes as a spreadsheet (CSV)</button>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Data: <a href="https://data.cityofnewyork.us/Public-Safety/NYPD-Hate-Crimes/bqiq-cu78/about_data">NYPD Hate Crimes</a> and <a href="https://data.cityofnewyork.us/Public-Safety/Police-Precincts/y76i-bdw7">Police Precincts</a>, NYC Open Data. <span id="srcMode"></span></p>
+    <p><a href="how-we-built-this.html">How we built this</a> · <a href="methodology.md">Methodology</a></p>
+  </footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+(function(){
+'use strict';
+const DATASET='https://data.cityofnewyork.us/resource/bqiq-cu78.json';
+const FIELDS=['full_complaint_id','record_create_date','complaint_year_number','month_number','complaint_precinct_code','county','law_code_category_description','offense_description','pd_code_description','bias_motive_description','offense_category','arrest_id','arrest_date'];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MON_AP=['Jan.','Feb.','March','April','May','June','July','Aug.','Sept.','Oct.','Nov.','Dec.'];
+const BORO={'NEW YORK':'Manhattan','KINGS':'Brooklyn','QUEENS':'Queens','BRONX':'The Bronx','RICHMOND':'Staten Island'};
+const CATS=[
+  {k:'Religion/Religious Practice',label:'Religion',ink:'cobalt'},
+  {k:'Race/Color',label:'Race or color',ink:'sun'},
+  {k:'Sexual Orientation',label:'Sexual orientation',ink:'vermilion'},
+  {k:'Ethnicity/National Origin/Ancestry',label:'Ethnicity or national origin',ink:'mint'},
+  {k:'Gender',label:'Gender',ink:'lilac'},
+  {k:'other',label:'Age or disability',ink:'fg2'}
+];
+const CATK=new Set(CATS.map(c=>c.k));
+const OFF=[
+  ['agg1','Aggravated harassment, 1st degree','felony; includes damaging religious property'],
+  ['agg2','Aggravated harassment, 2nd degree','misdemeanor; threats and harassing messages'],
+  ['mischief','Criminal mischief and graffiti','property damage'],
+  ['assault3','Assault, 3rd degree','misdemeanor'],
+  ['felassault','Felony assault','assault in the 1st or 2nd degree'],
+  ['threat','Menacing and threats','menacing, terroristic threats'],
+  ['robbery','Robbery',''],
+  ['larceny','Larceny','theft without force'],
+  ['harass','Harassment','a violation, not a crime'],
+  ['other','Everything else','']
+];
+const SPECIAL={'ANTI-MALE HOMOSEXUAL (GAY)':'Anti-gay (male)','ANTI-FEMALE HOMOSEXUAL (LESBIAN)':'Anti-lesbian','60 YRS AND OLDER':'Age (60 and older)',
+  'ANTI-JEHOVAHS WITNESS':'Anti-Jehovah’s Witness','ANTI-LGBT (MIXED GROUP)':'Anti-LGBT (mixed group)','ANTI-MULTI-RACIAL GROUPS':'Anti-multiracial groups'};
+const PROPER={JEWISH:'Jewish',ASIAN:'Asian',BLACK:'Black',MUSLIM:'Muslim',HISPANIC:'Hispanic',CATHOLIC:'Catholic',BUDDHIST:'Buddhist',SIKH:'Sikh',ARAB:'Arab',
+  PROTESTANT:'Protestant',CHRISTIAN:'Christian',HINDU:'Hindu',MORMON:'Mormon',LGBT:'LGBT',EASTERN:'Eastern',ORTHODOX:'Orthodox'};
+
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pctf=(a,b)=>b?Math.round(100*a/b):0;
+const ord=n=>{const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);};
+const ink=n=>getComputedStyle(document.body).getPropertyValue('--'+n).trim();
+const catOf=k=>CATS.find(c=>c.k===k)||CATS[CATS.length-1];
+function biasLabel(s){
+  if(SPECIAL[s]) return SPECIAL[s];
+  const anti=s.startsWith('ANTI-');
+  const t=s.replace(/^ANTI-/,'').split(/([ -])/).map(w=>PROPER[w]||w.toLowerCase()).join('');
+  return anti?'Anti-'+t:t.charAt(0).toUpperCase()+t.slice(1);
+}
+const lowerFirst=s=>/^Anti-|^Age/.test(s)?s.charAt(0).toLowerCase()+s.slice(1):s;
+function boroOfPct(p){
+  if(p<=34) return 'Manhattan'; if(p<=52) return 'The Bronx'; if(p<=94) return 'Brooklyn'; if(p<=115) return 'Queens'; return 'Staten Island';
+}
+const boroIn=b=>b==='The Bronx'?'the Bronx':b;
+function offGroup(r){
+  const pd=r.pd_code_description||'', od=r.offense_description||'';
+  if(pd.startsWith('AGGRAVATED HARASSMENT 1')) return 'agg1';
+  if(pd.startsWith('AGGRAVATED HARASSMENT 2')) return 'agg2';
+  if(od.startsWith('CRIMINAL MISCHIEF')) return 'mischief';
+  if(od==='FELONY ASSAULT') return 'felassault';
+  if(pd==='ASSAULT 3'||pd.startsWith('OBSTR BREATH')) return 'assault3';
+  if(/MENACING|TERRORISTIC|TERR\b/.test(pd)) return 'threat';
+  if(od==='ROBBERY') return 'robbery';
+  if(/LARCENY/.test(od)) return 'larceny';
+  if(od.startsWith('HARRASSMENT')||od.startsWith('HARASSMENT')) return 'harass';
+  return 'other';
+}
+
+// ---------- load ----------
+async function loadLive(){
+  const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),12000);
+  try{
+    const url=DATASET+'?$limit=50000&$order=full_complaint_id&$select='+FIELDS.join(',');
+    const r=await fetch(url,{signal:ctl.signal}); if(!r.ok) throw new Error('HTTP '+r.status);
+    const rows=await r.json(); if(!Array.isArray(rows)||rows.length<1000||!rows[0].record_create_date) throw new Error('unexpected response');
+    let updated=null;
+    try{const m=await (await fetch('https://data.cityofnewyork.us/api/views/bqiq-cu78.json',{signal:ctl.signal})).json(); updated=m.rowsUpdatedAt;}catch(e){}
+    return {rows,live:true,updated};
+  } finally { clearTimeout(t); }
+}
+async function loadSnapshot(){
+  const s=await (await fetch('data/hate_crimes.json')).json();
+  return {rows:s.rows.map(a=>Object.fromEntries(s.fields.map((f,i)=>[f,a[i]]))),live:false,updated:s.rowsUpdatedAt,fetched:s.fetched};
+}
+function build(rows){
+  const by=new Map();
+  for(const r of rows){
+    const id=r.full_complaint_id, d=r.record_create_date; if(!id||!d) continue;
+    let c=by.get(id);
+    if(!c){
+      const y=+d.slice(0,4), m=+d.slice(5,7);
+      c={id,y,m,t:y*12+m-1,date:d.slice(0,10),pct:+r.complaint_precinct_code||0,boro:BORO[r.county]||'Unknown',
+        law:(r.law_code_category_description||'').toLowerCase(),off:offGroup(r),offRaw:r.offense_description||'',pd:r.pd_code_description||'',
+        bias:r.bias_motive_description||'UNKNOWN',cat:CATK.has(r.offense_category)?r.offense_category:'other',catRaw:r.offense_category||'',arrests:new Set()};
+      by.set(id,c);
+    }
+    if(r.arrest_id) c.arrests.add(r.arrest_id);
+  }
+  return [...by.values()].map(c=>{c.na=c.arrests.size;c.arr=c.na>0;delete c.arrests;return c;});
+}
+
+// ---------- state ----------
+let ALL=[], T0=0, T1=0, YEARS=[], LASTM=12, LASTY=0, MOTIVES=[];
+const S={bias:'all',boro:'all',year:'all',same:true,hlPct:null};
+function readHash(){
+  const p=new URLSearchParams(location.hash.slice(1));
+  if(p.get('bias')) S.bias=p.get('bias'); if(p.get('boro')) S.boro=p.get('boro'); if(p.get('year')) S.year=p.get('year');
+  if(p.get('same')==='0') S.same=false;
+}
+function writeHash(){
+  const p=new URLSearchParams();
+  if(S.bias!=='all') p.set('bias',S.bias); if(S.boro!=='all') p.set('boro',S.boro); if(S.year!=='all') p.set('year',S.year);
+  if(!S.same) p.set('same','0');
+  const h=p.toString(); history.replaceState(null,'',h?'#'+h:location.pathname+location.search);
+}
+const passBias=c=>S.bias==='all'||(S.bias.startsWith('cat:')?c.cat===S.bias.slice(4):c.bias===S.bias.slice(2));
+const passBoro=c=>S.boro==='all'||c.boro===S.boro;
+const passYear=c=>S.year==='all'||c.y===+S.year;
+function yearName(y){return +y===LASTY&&LASTM<12?y+' (through '+MONTHS[LASTM-1]+')':String(y);}
+
+// ---------- tooltip ----------
+const tip=$('tip');
+function showTip(html,ev){
+  tip.innerHTML=html; tip.style.display='block';
+  const w=tip.offsetWidth,h=tip.offsetHeight; let x=ev.clientX+14,y=ev.clientY+14;
+  if(x+w>innerWidth-8) x=ev.clientX-w-14; if(y+h>innerHeight-8) y=ev.clientY-h-14;
+  tip.style.left=Math.max(8,x)+'px'; tip.style.top=Math.max(8,y)+'px';
+}
+const hideTip=()=>{tip.style.display='none';};
+function niceStep(max,n){const raw=max/n,p=Math.pow(10,Math.floor(Math.log10(raw||1))),f=raw/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p;}
+
+// ---------- opening copy (citywide, unfiltered) ----------
+function writeOpening(){
+  const n=ALL.length, first=MONTHS[(T0%12)]+' '+Math.floor(T0/12), last=MONTHS[LASTM-1]+' '+LASTY;
+  $('span').textContent='Reports filed '+first+' to '+last;
+  const span=LASTM===12?'in '+LASTY:'from January to '+MONTHS[LASTM-1]+' '+LASTY;
+  const cur=ALL.filter(c=>c.y===LASTY&&c.m<=LASTM).length;
+  const prev=[LASTY-3,LASTY-2,LASTY-1].filter(y=>YEARS.includes(y));
+  const avg=prev.reduce((s,y)=>s+ALL.filter(c=>c.y===y&&c.m<=LASTM).length,0)/prev.length;
+  const d=Math.round(100*(cur-avg)/avg);
+  const same=LASTM===12?'':'the same months of ';
+  let cmp;
+  if(Math.abs(d)<3) cmp='about the same as the average for '+same+prev[0]+' to '+prev[prev.length-1]+' ('+fmt(Math.round(avg))+')';
+  else cmp=Math.abs(d)+' percent '+(d>0?'more':'fewer')+' than the average of '+fmt(Math.round(avg))+' for '+same+prev[0]+' to '+prev[prev.length-1];
+  $('finding').textContent='Police confirmed '+fmt(cur)+' hate crimes in New York City '+span+', '+cmp+'.';
+
+  const bc=count(ALL,c=>c.bias).sort((a,b)=>b[1]-a[1]);
+  const top=bc[0], n2=bc[1], n3=bc[2];
+  const fel=ALL.filter(c=>c.law==='felony').length, arr=ALL.filter(c=>c.arr).length;
+  $('lede').innerHTML='The New York Police Department’s public file lists <b>'+fmt(n)+'</b> hate crimes reported from '+first+' to '+last+'. '+
+    'Of those, <b>'+fmt(top[1])+'</b>, or '+pctf(top[1],n)+' percent, were '+esc(lowerFirst(biasLabel(top[0])))+'; the next largest groups were '+
+    esc(lowerFirst(biasLabel(n2[0])))+' ('+fmt(n2[1])+') and '+esc(lowerFirst(biasLabel(n3[0])))+' ('+fmt(n3[1])+'). '+
+    'Police classified '+pctf(fel,n)+' percent of them as felonies and had made at least one arrest in <b>'+pctf(arr,n)+' percent</b> of the cases as of the latest update, '+
+    'and recent cases have had less time to lead to one.';
+}
+function count(arr,key){const m=new Map();for(const c of arr){const k=key(c);m.set(k,(m.get(k)||0)+1);}return [...m.entries()];}
+
+// ---------- controls ----------
+function buildControls(){
+  const f=$('fBias');
+  let h='<option value="all">Every motive</option><optgroup label="Kind of bias">';
+  for(const c of CATS) h+='<option value="cat:'+esc(c.k)+'">'+esc(c.label)+'</option>';
+  h+='</optgroup><optgroup label="Specific motive">';
+  for(const [m,n] of MOTIVES) h+='<option value="m:'+esc(m)+'">'+esc(biasLabel(m))+' ('+fmt(n)+')</option>';
+  f.innerHTML=h+'</optgroup>';
+  $('fYear').innerHTML='<option value="all">'+YEARS[0]+' to '+LASTY+'</option>'+YEARS.slice().reverse().map(y=>'<option value="'+y+'">'+esc(yearName(y))+'</option>').join('');
+  f.onchange=()=>{S.bias=f.value;update();};
+  $('fBoro').onchange=()=>{S.boro=$('fBoro').value;update();};
+  $('fYear').onchange=()=>{S.year=$('fYear').value;update();};
+  $('reset').onclick=()=>{S.bias='all';S.boro='all';S.year='all';update();};
+  $('same').onclick=()=>{S.same=!S.same;update();};
+}
+function syncControls(){
+  if(![...$('fBias').options].some(o=>o.value===S.bias)) S.bias='all';
+  if(![...$('fYear').options].some(o=>o.value===String(S.year))) S.year='all';
+  if(![...$('fBoro').options].some(o=>(o.value||o.text)===S.boro)) S.boro='all';
+  $('fBias').value=S.bias; $('fBoro').value=S.boro; $('fYear').value=S.year;
+  $('reset').hidden=S.bias==='all'&&S.boro==='all'&&S.year==='all';
+  const sub=ALL.filter(c=>passBias(c)&&passBoro(c)&&passYear(c));
+  let t='Showing <b>'+fmt(sub.length)+'</b> ';
+  if(S.bias.startsWith('m:')) t+=esc(lowerFirst(biasLabel(S.bias.slice(2))))+' ';
+  t+='hate crime'+(sub.length===1?'':'s');
+  if(S.bias.startsWith('cat:')) t+=' based on '+esc(catOf(S.bias.slice(4)).label.toLowerCase());
+  if(S.boro!=='all') t+=' in '+esc(boroIn(S.boro));
+  t+=S.year==='all'?' reported from '+YEARS[0]+' to '+esc(yearName(LASTY)):' reported in '+esc(yearName(S.year));
+  $('showing').innerHTML=t;
+}
+
+// ---------- trend ----------
+function drawTrend(){
+  const el=$('trend'), W=Math.max(300,el.clientWidth), H=W<600?230:300;
+  const m={l:34,r:6,t:10,b:26}, iw=W-m.l-m.r, ih=H-m.t-m.b;
+  const N=T1-T0+1, data=Array.from({length:N},()=>Object.fromEntries(CATS.map(c=>[c.k,0])));
+  for(const c of ALL){ if(passBias(c)&&passBoro(c)) data[c.t-T0][c.cat]++; }
+  const tot=data.map(d=>CATS.reduce((s,c)=>s+d[c.k],0));
+  const max=Math.max(4,...tot), step=niceStep(max,4), top=Math.ceil(max/step)*step;
+  const y=v=>m.t+ih-ih*v/top, bw=iw/N, gap=bw>6?1.5:bw>3?.75:0;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Monthly hate crimes, stacked by kind of bias"><g class="axis">';
+  for(let v=0;v<=top;v+=step) s+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y(v)+'" y2="'+y(v)+'"'+(v===0?' class="base"':'')+'/><text x="'+(m.l-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>';
+  for(let t=T0;t<=T1;t++){ if(t%12===0){ const x=m.l+(t-T0)*bw; const yr=t/12; const every=W<600?2:1;
+    if((yr-YEARS[0])%every===0) s+='<text x="'+(x+1)+'" y="'+(H-6)+'">'+yr+'</text>'; s+='<line x1="'+x+'" x2="'+x+'" y1="'+(m.t+ih)+'" y2="'+(m.t+ih+5)+'" class="base"/>'; } }
+  s+='</g><g>';
+  const cols=CATS.map(c=>ink(c.ink));
+  for(let i=0;i<N;i++){
+    const t=T0+i, yr=Math.floor(t/12), dim=S.year!=='all'&&yr!==+S.year;
+    let acc=0; const x=m.l+i*bw+gap/2, w=Math.max(.5,bw-gap);
+    CATS.forEach((c,j)=>{ const v=data[i][c.k]; if(!v) return;
+      const y0=y(acc), y1=y(acc+v); acc+=v;
+      s+='<rect x="'+x.toFixed(2)+'" y="'+y1.toFixed(2)+'" width="'+w.toFixed(2)+'" height="'+Math.max(0,y0-y1-(bw>6?1:0)).toFixed(2)+'" fill="'+cols[j]+'"'+(dim?' opacity=".22"':'')+'/>'; });
+  }
+  s+='</g><rect id="trendHover" x="'+m.l+'" y="'+m.t+'" width="'+iw+'" height="'+ih+'" fill="transparent"/><line id="trendCursor" y1="'+m.t+'" y2="'+(m.t+ih)+'" stroke="'+ink('fg')+'" stroke-width="1" visibility="hidden"/></svg>';
+  el.innerHTML=s;
+  const svg=el.querySelector('svg'), cur=$('trendCursor');
+  svg.addEventListener('mousemove',ev=>{
+    const r=svg.getBoundingClientRect(), px=(ev.clientX-r.left)*W/r.width; const i=Math.floor((px-m.l)/bw);
+    if(i<0||i>=N){hideTip();cur.setAttribute('visibility','hidden');return;}
+    const t=T0+i, cx=m.l+i*bw+bw/2; cur.setAttribute('x1',cx);cur.setAttribute('x2',cx);cur.setAttribute('visibility','visible');
+    let h='<div class="hd"><b>'+MONTHS[t%12]+' '+Math.floor(t/12)+'</b>: '+fmt(tot[i])+' hate crime'+(tot[i]===1?'':'s')+'</div>';
+    CATS.slice().reverse().forEach(c=>{const v=data[i][c.k]; if(v) h+='<div class="r"><i style="background:'+ink(c.ink)+'"></i><span>'+esc(c.label)+'</span><span>'+v+'</span></div>';});
+    showTip(h,ev);
+  });
+  svg.addEventListener('mouseleave',()=>{hideTip();cur.setAttribute('visibility','hidden');});
+  const present=new Set(); data.forEach(d=>CATS.forEach(c=>{if(d[c.k]) present.add(c.k);}));
+  $('catLegend').innerHTML=CATS.filter(c=>present.has(c.k)).map(c=>'<span class="key"><i style="background:'+ink(c.ink)+'"></i>'+esc(c.label)+'</span>').join('');
+  $('trendNote').textContent=S.year!=='all'?yearName(S.year)+' highlighted':'';
+}
+
+// ---------- heat grid ----------
+function drawHeat(){
+  const base=ALL.filter(c=>passBoro(c)&&(!S.same||c.m<=LASTM));
+  const motives=count(base,c=>c.bias).sort((a,b)=>b[1]-a[1]);
+  const TOPN=12, topSet=new Set(motives.slice(0,TOPN).map(x=>x[0]));
+  let selRaw=S.bias.startsWith('m:')?S.bias.slice(2):null;
+  if(selRaw&&!topSet.has(selRaw)&&motives.some(x=>x[0]===selRaw)) topSet.add(selRaw);
+  const rows=[...topSet].map(k=>({k,label:biasLabel(k),cat:(base.find(c=>c.bias===k)||{}).cat}));
+  const cell=new Map(); const key=(r,y)=>r+'|'+y;
+  for(const c of base){ const r=topSet.has(c.bias)?c.bias:'__other'; cell.set(key(r,c.y),(cell.get(key(r,c.y))||0)+1); cell.set(key('__tot',c.y),(cell.get(key('__tot',c.y))||0)+1); }
+  const rowTot=r=>YEARS.reduce((s,y)=>s+(cell.get(key(r,y))||0),0);
+  rows.sort((a,b)=>rowTot(b.k)-rowTot(a.k));
+  const hasOther=rowTot('__other')>0;
+  let max=1; for(const r of rows) for(const y of YEARS) max=Math.max(max,cell.get(key(r.k,y))||0);
+  const shade=v=>{ if(!v) return {bg:'transparent',fg:ink('fg2')}; const p=Math.round(12+88*Math.sqrt(v/max)); return {bg:'color-mix(in srgb, var(--accent) '+p+'%, var(--bg))',fg:p>58?'#111311':'var(--fg)'}; };
+  const g=$('heat'); g.style.gridTemplateColumns='minmax(150px,1.6fr) repeat('+YEARS.length+',minmax(40px,1fr)) minmax(56px,.8fr)';
+  let h='<div></div>'+YEARS.map(y=>'<button class="h'+(String(y)===String(S.year)?' on':'')+'" data-y="'+y+'" type="button">'+y+(y===LASTY&&LASTM<12&&!S.same?'*':'')+'</button>').join('')+'<div class="h nolink">Total</div>';
+  const rowHtml=(k,label,catk,click)=>{
+    const sel=(S.bias==='m:'+k);
+    let r='<button type="button" class="n'+(sel?' sel':'')+'" '+(click?'data-b="'+esc(k)+'"':'disabled')+' title="'+esc(label)+'">'+(catk?'<i style="background:'+ink(catOf(catk).ink)+'"></i>':'<i></i>')+esc(label)+'</button>';
+    for(const y of YEARS){const v=cell.get(key(k,y))||0, sh=shade(v); r+='<div class="c" style="background:'+sh.bg+';color:'+sh.fg+'">'+(v||'·')+'</div>';}
+    return r+'<div class="c tot">'+fmt(rowTot(k))+'</div>';
+  };
+  for(const r of rows) h+=rowHtml(r.k,r.label,r.cat,true);
+  if(hasOther) h+=rowHtml('__other','All other motives',null,false);
+  h+='<div class="rule"></div><div class="n" style="cursor:default">All motives</div>'+YEARS.map(y=>'<div class="c tot">'+fmt(cell.get(key('__tot',y))||0)+'</div>').join('')+'<div class="c tot">'+fmt(rowTot('__tot'))+'</div>';
+  g.innerHTML=h;
+  g.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const v='m:'+b.dataset.b; S.bias=S.bias===v?'all':v; update();});
+  g.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{S.year=String(S.year)===b.dataset.y?'all':b.dataset.y; update();});
+  const same=$('same'); same.setAttribute('aria-pressed',S.same);
+  same.textContent=LASTM<12?'Same months each year: January to '+MONTHS[LASTM-1]:'Full years';
+  same.hidden=LASTM===12;
+  $('heatNote').textContent=(S.same&&LASTM<12?'Every year is cut to January through '+MONTHS[LASTM-1]+', the latest month in the file, so the years compare fairly. Turn this off to see full calendar years. ':
+    (LASTM<12?'*'+LASTY+' runs only through '+MONTHS[LASTM-1]+'. ':''))+(S.boro!=='all'?'Counts are for '+boroIn(S.boro)+' only. ':'')+'Darker cells hold more hate crimes.';
+}
+
+// ---------- map ----------
+let GEO=null;
+function drawMap(){
+  const el=$('map'); if(!GEO){el.innerHTML='<p class="note">Precinct map unavailable.</p>';return;}
+  const sub=ALL.filter(c=>passBias(c)&&passBoro(c)&&passYear(c));
+  const by=new Map(); const motBy=new Map();
+  for(const c of sub){ by.set(c.pct,(by.get(c.pct)||0)+1); if(!motBy.has(c.pct)) motBy.set(c.pct,new Map()); const mm=motBy.get(c.pct); mm.set(c.bias,(mm.get(c.bias)||0)+1); }
+  const feats=GEO.features.filter(f=>S.boro==='all'||boroOfPct(f.properties.p)===S.boro);
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; const k=Math.cos(40.7*Math.PI/180);
+  for(const f of feats) for(const poly of f.geometry.coordinates) for(const ring of poly) for(const [lon,lat] of ring){ const X=lon*k,Y=-lat; if(X<x0)x0=X; if(X>x1)x1=X; if(Y<y0)y0=Y; if(Y>y1)y1=Y; }
+  const W=Math.max(280,el.clientWidth), sc=W/(x1-x0), H=Math.min(Math.round((y1-y0)*sc), Math.max(420,Math.round(innerHeight*.75)), 680), sc2=Math.min(sc,H/(y1-y0)), ox=(W-(x1-x0)*sc2)/2;
+  const P=(lon,lat)=>((lon*k-x0)*sc2+ox).toFixed(1)+','+((-lat-y0)*sc2).toFixed(1);
+  const vals=[...by.values()].sort((a,b)=>a-b);
+  const q=p=>vals.length?vals[Math.min(vals.length-1,Math.floor(p*vals.length))]:0;
+  let br=[q(.2),q(.4),q(.6),q(.8)].map(v=>Math.max(1,v)); br=[...new Set(br)];
+  const nC=br.length+1, mix=i=>'color-mix(in srgb, var(--accent) '+Math.round(22+78*(i/(nC-1||1)))+'%, var(--bg))';
+  const cls=v=>{let i=0; while(i<br.length&&v>br[i]) i++; return i;};
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Map of hate crimes by police precinct">';
+  for(const f of feats){
+    const p=f.properties.p, v=by.get(p)||0;
+    const d=f.geometry.coordinates.map(poly=>poly.map(r=>'M'+r.map(c=>P(c[0],c[1])).join('L')+'Z').join('')).join('');
+    s+='<path data-p="'+p+'" d="'+d+'" fill="'+(v?mix(cls(v)):'var(--bg2)')+'"'+(S.hlPct===p?' class="hl"':'')+'/>';
+  }
+  el.innerHTML=s+'</svg>';
+  // legend
+  let lo=1, key='<span><i style="background:var(--bg2)"></i>None</span>';
+  const maxv=vals.length?vals[vals.length-1]:0;
+  for(let i=0;i<nC;i++){ const hi=i<br.length?br[i]:maxv; if(hi<lo) continue; key+='<span><i style="background:'+mix(i)+'"></i>'+(hi===lo?fmt(lo):fmt(lo)+' to '+fmt(hi))+'</span>'; lo=hi+1; }
+  $('mapKey').innerHTML=vals.length?key+'<span>hate crimes per precinct</span>':'<span>No hate crimes match these filters.</span>';
+  const svg=el.querySelector('svg');
+  const tipFor=p=>{const v=by.get(p)||0; let h='<div class="hd"><b>'+ord(p)+' Precinct</b>, '+esc(boroIn(boroOfPct(p)))+'</div>'+fmt(v)+' hate crime'+(v===1?'':'s');
+    const mm=motBy.get(p); if(mm&&S.bias.indexOf('m:')!==0){const t=[...mm.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3); h+='<div style="margin-top:4px">'+t.map(([b,n])=>esc(biasLabel(b))+': '+n).join('<br>')+'</div>';} return h;};
+  svg.addEventListener('mousemove',ev=>{const p=ev.target.dataset&&ev.target.dataset.p; if(!p){hideTip();return;} showTip(tipFor(+p),ev); setHL(+p);});
+  svg.addEventListener('mouseleave',()=>{hideTip();setHL(null);});
+  // list
+  const rows=[...by.entries()].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,10), top=rows.length?rows[0][1]:1;
+  $('plistHead').textContent=rows.length?'The '+(rows.length<10?rows.length:10)+' precincts with the most':'';
+  $('plist').innerHTML=rows.map(([p,v])=>{
+    const mm=[...(motBy.get(p)||new Map()).entries()].sort((a,b)=>b[1]-a[1]); const t=mm[0];
+    const where=S.boro==='all'?esc(boroIn(boroOfPct(p))):''; const sub=S.bias.startsWith('m:')?where:(where?where+' · ':'')+'most often '+esc(lowerFirst(biasLabel(t[0])))+' ('+pctf(t[1],v)+'%)';
+    return '<div class="row" data-p="'+p+'"><span class="nm">'+ord(p)+' Precinct</span><span class="num">'+fmt(v)+'</span>'+(sub?'<span class="sub">'+sub+'</span>':'')+'<span class="bar" style="width:'+(100*v/top).toFixed(1)+'%"></span></div>';
+  }).join('');
+  $('plist').querySelectorAll('.row').forEach(r=>{r.onmouseenter=()=>setHL(+r.dataset.p); r.onmouseleave=()=>setHL(null);});
+}
+function setHL(p){
+  S.hlPct=p;
+  document.querySelectorAll('#map path').forEach(e=>e.classList.toggle('hl',+e.dataset.p===p));
+  document.querySelectorAll('#plist .row').forEach(e=>e.classList.toggle('hl',+e.dataset.p===p));
+  const hl=document.querySelector('#map path.hl'); if(hl) hl.parentNode.appendChild(hl);
+}
+
+// ---------- offenses ----------
+function drawOffenses(){
+  const sub=ALL.filter(c=>passBias(c)&&passBoro(c)&&passYear(c)), n=sub.length;
+  const m=new Map(count(sub,c=>c.off)); const max=Math.max(1,...m.values());
+  $('offBars').innerHTML=OFF.filter(o=>m.get(o[0])).sort((a,b)=>(a[0]==='other')-(b[0]==='other')||m.get(b[0])-m.get(a[0])).map(o=>{
+    const v=m.get(o[0]), a=sub.filter(c=>c.off===o[0]&&c.arr).length; return '<div class="b"><span>'+esc(o[1])+'<small>'+(o[2]?esc(o[2])+'; ':'')+'arrest in '+pctf(a,v)+'%</small></span><span class="track"><i style="width:'+(100*v/max).toFixed(1)+'%;background:var(--fg2)"></i></span><u>'+fmt(v)+'</u></div>';
+  }).join('');
+  const fel=sub.filter(c=>c.law==='felony').length, mis=sub.filter(c=>c.law==='misdemeanor').length;
+  $('whatAside').textContent=n?('Grouped from the NYPD’s offense codes. Of the '+fmt(n)+' hate crimes shown, '+pctf(fel,n)+' percent were felonies and '+pctf(mis,n)+' percent misdemeanors; the rest were violations or still under investigation.'):'No hate crimes match these filters.';
+}
+
+// ---------- arrests ----------
+function drawArrests(){
+  const el=$('arrYear'), W=Math.max(280,el.clientWidth), H=220, m={l:34,r:4,t:22,b:26}, iw=W-m.l-m.r, ih=H-m.t-m.b;
+  const base=ALL.filter(c=>passBias(c)&&passBoro(c));
+  const st=YEARS.map(y=>{const s=base.filter(c=>c.y===y);return {y,n:s.length,a:s.filter(c=>c.arr).length};});
+  const bw=iw/YEARS.length, y=v=>m.t+ih-ih*v/100;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Share of hate crimes with an arrest, by year"><g class="axis">';
+  for(let v=0;v<=100;v+=25) s+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y(v)+'" y2="'+y(v)+'"'+(v===0?' class="base"':'')+'/><text x="'+(m.l-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'%</text>';
+  st.forEach((d,i)=>{ s+='<text x="'+(m.l+i*bw+bw/2)+'" y="'+(H-6)+'" text-anchor="middle">'+(W<420?"’"+String(d.y).slice(2):d.y)+'</text>'; });
+  s+='</g>';
+  st.forEach((d,i)=>{ if(!d.n) return; const p=100*d.a/d.n, x=m.l+i*bw+bw*.2, w=bw*.6, dim=S.year!=='all'&&d.y!==+S.year;
+    s+='<rect data-i="'+i+'" x="'+x.toFixed(1)+'" y="'+y(p).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+(y(0)-y(p)).toFixed(1)+'" fill="'+ink('cyan')+'"'+(dim?' opacity=".25"':'')+'/>';
+    s+='<text x="'+(x+w/2)+'" y="'+(y(p)-6)+'" text-anchor="middle" fill="'+ink('fg')+'" font-size="12" font-weight="700">'+Math.round(p)+'%</text>';
+    s+='<rect data-i="'+i+'" x="'+(m.l+i*bw)+'" y="'+m.t+'" width="'+bw+'" height="'+ih+'" fill="transparent"/>';
+  });
+  el.innerHTML=s+'</svg>';
+  const svg=el.querySelector('svg');
+  svg.addEventListener('mousemove',ev=>{const i=ev.target.dataset&&ev.target.dataset.i; if(i==null){hideTip();return;} const d=st[+i];
+    showTip('<div class="hd"><b>'+esc(yearName(d.y))+'</b></div>'+fmt(d.a)+' of '+fmt(d.n)+' hate crimes had at least one arrest',ev);});
+  svg.addEventListener('mouseleave',hideTip);
+
+  const sub=ALL.filter(c=>passBoro(c)&&passYear(c)&&(S.bias.startsWith('cat:')?passBias(c):true));
+  const mot=count(sub,c=>c.bias).filter(x=>x[1]>=20).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const sel=S.bias.startsWith('m:')?S.bias.slice(2):null;
+  $('arrMotHead').textContent='By motive'+(S.year!=='all'?', '+yearName(S.year):'')+(S.boro!=='all'?', '+boroIn(S.boro):'');
+  $('arrMot').innerHTML=mot.length?mot.map(([b,n])=>{const a=sub.filter(c=>c.bias===b&&c.arr).length, p=100*a/n;
+    return '<div class="b"'+(sel===b?' style="box-shadow:inset 3px 0 0 var(--fg);padding-left:8px"':'')+'><span>'+esc(biasLabel(b))+'<small>'+fmt(a)+' of '+fmt(n)+'</small></span><span class="track"><i style="width:'+p.toFixed(1)+'%;background:var(--cyan)"></i></span><u>'+Math.round(p)+'%</u></div>';}).join(''):'<p class="note">Too few hate crimes under these filters.</p>';
+  const lastFull=st.filter(d=>d.n);
+  $('arrestAside').textContent='A hate crime counts as having an arrest if the file lists at least one arrest number for it. Arrests can come months after the report, so the most recent years will rise as cases are closed. The bars run from zero to 100 percent.';
+}
+
+// ---------- download ----------
+function download(){
+  const sub=ALL.filter(c=>passBias(c)&&passBoro(c)&&passYear(c)).sort((a,b)=>a.date<b.date?-1:1);
+  const head=['complaint_id','report_date','precinct','borough','bias_motive','bias_category','law_class','offense','pd_description','arrests'];
+  const q=v=>{v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+  const lines=[head.join(',')].concat(sub.map(c=>[c.id,c.date,c.pct,c.boro,c.bias,c.catRaw,c.law,c.offRaw,c.pd,c.na].map(q).join(',')));
+  const blob=new Blob([lines.join('\n')],{type:'text/csv'}); const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download='nyc-hate-crimes'+(S.year!=='all'?'-'+S.year:'')+'.csv'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+function update(){
+  syncControls(); writeHash();
+  drawTrend(); drawHeat(); drawMap(); drawOffenses(); drawArrests();
+  const n=ALL.filter(c=>passBias(c)&&passBoro(c)&&passYear(c)).length;
+  $('dlAside').textContent='One row per hate crime, '+fmt(n)+' rows under the current filters, with the NYPD’s own codes and the number of arrests listed for each.';
+}
+
+// ---------- start ----------
+(async function(){
+  let src;
+  try{ src=await loadLive(); }catch(e){ try{ src=await loadSnapshot(); }catch(e2){ $('loading').textContent='Could not load the data. Try again later.'; return; } }
+  try{ GEO=await (await fetch('data/precincts.geojson')).json(); }catch(e){ GEO=null; }
+  ALL=build(src.rows);
+  T0=Math.min(...ALL.map(c=>c.t)); T1=Math.max(...ALL.map(c=>c.t));
+  LASTY=Math.floor(T1/12); LASTM=T1%12+1;
+  YEARS=[]; for(let y=Math.floor(T0/12);y<=LASTY;y++) YEARS.push(y);
+  MOTIVES=count(ALL,c=>c.bias).sort((a,b)=>b[1]-a[1]);
+  const upd=src.updated?new Date(src.updated*1000):null;
+  const updTxt=upd?MON_AP[upd.getMonth()]+' '+upd.getDate()+', '+upd.getFullYear():null;
+  $('srcMode').textContent=src.live?('Loaded live from NYC Open Data'+(updTxt?'; the NYPD last updated the file '+updTxt:'')+'.'):
+    ('NYC Open Data could not be reached, so this page is showing a saved copy'+(src.fetched?' from '+src.fetched:'')+'.');
+  writeOpening(); buildControls(); readHash();
+  $('loading').hidden=true; $('main').hidden=false; $('controls').hidden=false;
+  update();
+  $('dl').onclick=download;
+  let rt; addEventListener('resize',()=>{clearTimeout(rt); rt=setTimeout(()=>{drawTrend();drawMap();drawArrests();},150);});
+  addEventListener('scroll',hideTip,{passive:true});
+})();
+})();
+</script>
+</body>
+</html>

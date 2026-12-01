@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How we built this: Hate crimes in New York City</title>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="house.css?v=1">
+<style>
+  .doc{max-width:760px;padding:10px clamp(16px,4vw,48px) 60px}
+  .doc h2{margin:38px 0 8px}
+  .doc p,.doc li{color:var(--fg);max-width:68ch}
+  .doc ol,.doc ul{padding-left:1.2em}
+  .doc li{margin:0 0 8px}
+  .call{border-top:1.5px solid var(--fg);padding:12px 0 16px}
+  .call h3{font-size:1.15rem;margin:0 0 8px}
+  .call dl{margin:0;display:grid;grid-template-columns:120px 1fr;gap:5px 14px;font-size:15px}
+  .call dt{color:var(--fg2)}
+  .call dd{margin:0}
+  @media(max-width:560px){.call dl{grid-template-columns:1fr}.call dt{margin-top:6px}}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="strip"><a href="./">Back to the dashboard</a><span>Last revised Dec. 1, 2026</span></div>
+  <header class="head">
+    <h1>How we built this</h1>
+    <p class="finding">A dashboard of every hate crime the NYPD has confirmed since January 2019, built from the department’s public file on NYC Open Data.</p>
+  </header>
+
+  <div class="doc">
+    <h2>The build, step by step</h2>
+    <ol>
+      <li>Read the dataset’s column list and pulled every row (4,575 on Dec. 1, 2026) from the NYC Open Data API.</li>
+      <li>Profiled each column. Found that the file has one row per complaint and arrest, so a complaint with several arrests appears several times: 4,575 rows, 4,217 distinct complaints.</li>
+      <li>Downloaded the NYPD precinct boundaries (NYC Open Data, y76i-bdw7) and simplified them for the web with a short Python script. All 77 precincts in the hate crimes file matched a boundary.</li>
+      <li>Wrote the page. It loads the live table from NYC Open Data each visit and falls back to a saved copy if that fails, then does all counting in the browser, so the numbers follow the NYPD’s quarterly updates without anyone rebuilding the page.</li>
+      <li>Checked the page’s counts against an independent count in Python, and looked at it on a desktop screen and a phone-sized one.</li>
+    </ol>
+    <p>The exact fields, formulas and grouping rules are in the <a href="methodology.md">methodology</a>.</p>
+
+    <h2>Judgment calls</h2>
+    <p>Calls marked “Claude” were made while building and are open to review.</p>
+
+    <div class="call"><h3>Count complaints, not rows</h3><dl>
+      <dt>Decision</dt><dd>Every count is of distinct complaint IDs.</dd>
+      <dt>Why</dt><dd>Rows repeat once per arrest. Counting rows would inflate any category with many arrests.</dd>
+      <dt>Alternative</dt><dd>Count rows, as a quick tally of the published file would.</dd>
+      <dt>Effect</dt><dd>4,217 hate crimes instead of 4,575; 262 complaints had more than one row.</dd>
+      <dt>Who decided</dt><dd>Claude</dd>
+    </dl></div>
+
+    <div class="call"><h3>Date each hate crime by when it was reported</h3><dl>
+      <dt>Decision</dt><dd>Use the record creation date, not the incident year and month.</dd>
+      <dt>Why</dt><dd>Josh’s standing rule for NYPD complaint data: use the report date, which is how the department counts its own statistics.</dd>
+      <dt>Alternative</dt><dd>The incident year and month the file also carries.</dd>
+      <dt>Effect</dt><dd>47 complaints land in a later year than the incident, a few of them incidents from 2015, 2016 and 2018.</dd>
+      <dt>Who decided</dt><dd>Carried over from Josh’s rule for NYPD data</dd>
+    </dl></div>
+
+    <div class="call"><h3>Compare the latest months with a three-year average</h3><dl>
+      <dt>Decision</dt><dd>The opening sentence compares January to September 2026 with the average of the same months in 2023, 2024 and 2025.</dd>
+      <dt>Why</dt><dd>Josh prefers comparisons with a recent average over a single year-ago figure. Single years swing: January to September 2024 had 535 hate crimes, the same months of 2023 and 2025 about 410 each.</dd>
+      <dt>Alternative</dt><dd>Compare with January to September 2025 alone, which would show a rise of 17 percent instead of 6.</dd>
+      <dt>Effect</dt><dd>480 against an average of 453: 6 percent more.</dd>
+      <dt>Who decided</dt><dd>Claude, following Josh’s rule against year-over-year defaults</dd>
+    </dl></div>
+
+    <div class="call"><h3>Cut every year to the same months in the motive table</h3><dl>
+      <dt>Decision</dt><dd>By default the “Who was targeted” table counts January through the latest month (September) for every year. A button shows full years.</dd>
+      <dt>Why</dt><dd>2026 has nine months in the file. Beside full years it would look like a drop.</dd>
+      <dt>Alternative</dt><dd>Full calendar years with 2026 marked as partial.</dd>
+      <dt>Effect</dt><dd>The table’s grand total is 3,264, not 4,217, while the cut is on; the note under it says so.</dd>
+      <dt>Who decided</dt><dd>Claude</dd>
+    </dl></div>
+
+    <div class="call"><h3>Group offense codes into ten plain groups</h3><dl>
+      <dt>Decision</dt><dd>Sort the NYPD’s offense codes into groups such as “Aggravated harassment, 1st degree” and “Criminal mischief and graffiti.”</dd>
+      <dt>Why</dt><dd>The NYPD’s own top-level group “Miscellaneous penal law” hides that 1,123 of its 1,239 complaints are aggravated harassment in the 1st degree, which covers damage to religious property.</dd>
+      <dt>Alternative</dt><dd>Show the NYPD’s offense groups as published.</dd>
+      <dt>Effect</dt><dd>95 complaints fall into “Everything else.”</dd>
+      <dt>Who decided</dt><dd>Claude</dd>
+    </dl></div>
+
+    <div class="call"><h3>An arrest means at least one arrest number</h3><dl>
+      <dt>Decision</dt><dd>A complaint counts as having an arrest if any of its rows lists an arrest ID.</dd>
+      <dt>Why</dt><dd>The arrest ID is the file’s only record of an arrest. The question readers ask is how many cases led to one, so a complaint with several arrests counts once.</dd>
+      <dt>Alternative</dt><dd>Count arrests rather than complaints with an arrest (1,982 distinct arrest IDs).</dd>
+      <dt>Effect</dt><dd>41 percent of hate crimes reported from 2019 to September 2026 had an arrest as of Dec. 1, 2026.</dd>
+      <dt>Who decided</dt><dd>Claude</dd>
+    </dl></div>
+
+    <div class="call"><h3>Map raw counts by precinct</h3><dl>
+      <dt>Decision</dt><dd>Shade precincts by number of hate crimes, not by rate per resident.</dd>
+      <dt>Why</dt><dd>The file has no finer location than the precinct. Resident population is a poor base for busy districts like Midtown, where many more people pass through than live. The 14th Precinct, Midtown South, is tied for the highest count.</dd>
+      <dt>Alternative</dt><dd>Rates per 100,000 residents, which would inflate precincts with few residents and many visitors.</dd>
+      <dt>Effect</dt><dd>The map shows where reports were made, and the text under the heading says counts are not adjusted.</dd>
+      <dt>Who decided</dt><dd>Claude</dd>
+    </dl></div>
+
+    <div class="call"><h3>Plain names for motives</h3><dl>
+      <dt>Decision</dt><dd>Rename the NYPD’s capitalized labels, for example “ANTI-MALE HOMOSEXUAL (GAY)” to “Anti-gay (male)” and “60 YRS AND OLDER” to “Age (60 and older).” Age and disability are combined as one kind of bias.</dd>
+      <dt>Why</dt><dd>Readability. Age and disability together account for seven complaints.</dd>
+      <dt>Alternative</dt><dd>Keep the NYPD’s labels. The downloadable spreadsheet keeps them.</dd>
+      <dt>Who decided</dt><dd>Claude</dd>
+    </dl></div>
+
+    <h2>Checks run</h2>
+    <ul>
+      <li>Counted anti-Jewish hate crimes reported in Brooklyn in 2024 separately in Python (138, of which 25 were in the 90th Precinct) and matched the page.</li>
+      <li>Confirmed that rows sharing a complaint ID differ only in arrest ID and arrest date.</li>
+      <li>Confirmed every precinct in the file has a boundary.</li>
+      <li>Parsed the page’s script with Node and loaded it with no console errors, at desktop and phone widths.</li>
+    </ul>
+
+    <h2>What this does not do</h2>
+    <ul>
+      <li>It shows only hate crimes the NYPD confirmed. Incidents investigated and not confirmed are not in the file.</li>
+      <li>It has no addresses, victim or suspect details, or outcomes past arrest.</li>
+      <li>It does not adjust for population.</li>
+      <li>It reaches back only to January 2019, where the public file begins.</li>
+    </ul>
+
+    <h2>Change log</h2>
+    <ul>
+      <li>Dec. 1, 2026: first version.</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>
