@@ -13,7 +13,8 @@ Rules
 - A period's speed is the mean of its days' speeds (each day: 7 a.m. to 7 p.m., each hour equal).
 - A period needs at least MIN_DAYS days; weekly points need at least 3.
 - "Latest" is the last 20 usable weekdays.
-- 90% ranges: 500 resamples of the days in each period (day-to-day noise only).
+- 90% ranges: 500 resamples of whole weeks in each period. Days within a week share weather, schedules and
+  incidents, so resampling single days would understate the noise.
 - Bus speeds swing with the seasons (faster in July and August, when schools are out), so every change is set
   against two yardsticks, both over the same weeks:
   1. Usual swing: the same street's change between the same weeks in 2023, 2024 and 2025, from MTA segment
@@ -21,9 +22,12 @@ Rules
   2. Untouched streets: the change, over the same days and measured the same way, on every corridor in this
      list where nothing was built, opened or under construction during either period (corridors of at least
      MIN_MILES_UNTOUCHED miles).
-- Reading: "faster than normal swings" when the low end of the street's 90% range is above every yardstick
-  value (each of the three earlier years and each untouched street); "slower" when the high end is below
-  every one; otherwise "within normal swings".
+- After the usual swing: change minus the street's usual swing, in percentage points. Untouched streets get the
+  same adjustment against their own usual swing. That adjustment is imperfect (the MTA's stretches are longer
+  than the corridors, and 2026 may not be a typical year), so it is never read on its own:
+- Reading (a placebo test): "faster than normal swings" when the low end of the project's 90% range, after the
+  usual swing, is above every untouched street's figure, after its own usual swing, over the same weeks;
+  "slower" when the high end is below every one; otherwise "within normal swings".
 usage: LANES_WORK=<folder> python3 build_hub.py ../../data/spotlight/lanes.json
 """
 import csv, collections, datetime as dt, glob, json, math, os, random, statistics, sys
@@ -68,13 +72,23 @@ def mean_of(v, ds):
     return statistics.mean(v[d] for d in ds) if ds else None
 
 
+def by_week(ds):
+    wk = collections.defaultdict(list)
+    for d in ds:
+        day = dt.date.fromisoformat(d)
+        wk[day - dt.timedelta(days=day.weekday())].append(d)
+    return list(wk.values())
+
+
 def boot(v, a, b, n=500):
-    """90% range of the change in mph and in percent."""
+    """90% range of the change in mph and in percent, resampling whole weeks (a block bootstrap)."""
     rnd = random.Random(7)
+    wa, wb = by_week(a), by_week(b)
+    pick = lambda ws: [d for _ in ws for d in rnd.choice(ws)]
     d, p = [], []
     for _ in range(n):
-        x = statistics.mean(v[rnd.choice(a)] for _ in a)
-        y = statistics.mean(v[rnd.choice(b)] for _ in b)
+        x = statistics.mean(v[k] for k in pick(wa))
+        y = statistics.mean(v[k] for k in pick(wb))
         d.append(y - x)
         p.append((y / x - 1) * 100)
     d.sort(); p.sort()
@@ -144,7 +158,7 @@ def touched(p, start, end):
     return p['status'] == 'building' and not c
 
 
-def untouched(pid, a, b):
+def untouched(pid, a, b, skip=None):
     out = []
     for p in P['projects']:
         if p['id'] == pid or touched(p, a[0], b[-1]):
@@ -154,26 +168,41 @@ def untouched(pid, a, b):
             if COR[cid]['miles'] < MIN_MILES_UNTOUCHED:
                 continue
             for d in (['fwd'] if c.get('oneWay') else ['fwd', 'back']):
+                if skip == f'{cid}|{d}':
+                    continue
                 v = daily.get((cid, d), {})
                 x, y = [v[k] for k in a if k in v], [v[k] for k in b if k in v]
                 if len(x) >= MIN_DAYS and len(y) >= MIN_DAYS:
-                    out.append({'name': p['name'], 'pct': R((statistics.mean(y) / statistics.mean(x) - 1) * 100, 1)})
+                    pct = (statistics.mean(y) / statistics.mean(x) - 1) * 100
+                    se = seasonal(f'{cid}|{d}', [k for k in a if k in v], [k for k in b if k in v])
+                    out.append({'name': p['name'], 'key': f'{cid}|{d}', 'pct': R(pct, 1),
+                                'adj': R(pct - se['mean'], 1) if se else None})
     if len(out) < 5:
         return None
     vals = [o['pct'] for o in out]
+    adj = [o['adj'] for o in out if o['adj'] is not None]
     return {'n': len(out), 'streets': len({o['name'] for o in out}), 'median': R(statistics.median(vals), 1),
-            'min': min(vals), 'max': max(vals), 'list': out}
+            'min': min(vals), 'max': max(vals), 'list': out,
+            'adj': {'n': len(adj), 'min': min(adj), 'max': max(adj), 'median': R(statistics.median(adj), 1)} if len(adj) >= 5 else None}
 
 
-def reading(ci, *yardsticks):
-    vals = [x for ys in yardsticks if ys for x in ys]
-    if not vals:
+def reading(ci, vals):
+    # ci: the street's 90% range after its usual swing; vals: untouched streets after theirs, same weeks
+    if not ci or not vals or len(vals) < 5:
         return None
     if ci[0] > max(vals):
         return 'faster'
     if ci[1] < min(vals):
         return 'slower'
     return 'within'
+
+
+def adj_ci(cip, se):
+    return [R(cip[0] - se['mean'], 1), R(cip[1] - se['mean'], 1)] if se else None
+
+
+def adj_vals(un, skip_name=None):
+    return [o['adj'] for o in (un or {}).get('list', []) if o['adj'] is not None and o['name'] != skip_name]
 
 
 def weekly(v):
@@ -197,9 +226,11 @@ def compare(v, a_win, b_win, pid, key):
     out = {'before': R(x), 'after': R(y), 'change': R(y - x), 'pct': R(pct, 1), 'ci90': ci, 'ci90pct': cip,
            'beforeDays': len(a), 'afterDays': len(b), 'beforeRange': [a[0], a[-1]], 'afterRange': [b[0], b[-1]],
            'seasonal': se, 'untouched': un,
-           'beyondUsual': R(pct - se['mean'], 1) if se else None,
-           'beyondUntouched': R(pct - un['median'], 1) if un else None,
-           'reading': reading(cip, list(se['years'].values()) if se else None, [o['pct'] for o in un['list']] if un else None)}
+           'beyondUsual': R(pct - se['mean'], 1) if se else None, 'beyondUsualCi': adj_ci(cip, se),
+           'reading': reading(adj_ci(cip, se), adj_vals(un))}
+    if out['reading']:   # does the reading hang on any one untouched street?
+        out['dependsOn'] = sorted({o['name'] for o in un['list']
+                                   if reading(adj_ci(cip, se), adj_vals(un, o['name'])) != out['reading']})
     if se:   # where the street would be had it followed its usual seasonal pattern from the before period
         base = {yy: wmean(MTA[key]['months'], month_weights(a), yy) for yy in se['years']}
         path = []
@@ -253,8 +284,102 @@ for p in P['projects']:
     projects.append(out)
     print(f"{p['id']:10} {p['status']:9}", ' | '.join(
         f"{s['label'][:28]}: now {s['latest']['mph'] if s.get('latest') else '-'}"
-        + (f", {s['compare']['before']}->{s['compare']['after']} ({s['compare']['pct']:+}% {s['compare']['ci90pct']}; usual {s['compare']['seasonal']['years'] if s['compare']['seasonal'] else '-'}; untouched {(s['compare']['untouched'] or {}).get('median')} [{(s['compare']['untouched'] or {}).get('min')},{(s['compare']['untouched'] or {}).get('max')}] n={(s['compare']['untouched'] or {}).get('n')}; {s['compare']['reading']}; mta26 {(s['compare']['seasonal'] or {}).get('mta2026')})" if s.get('compare') else '')
+        + (f", {s['compare']['pct']:+}% {s['compare']['ci90pct']}; after usual {s['compare']['beyondUsual']} {s['compare']['beyondUsualCi']}; untouched after usual {(s['compare']['untouched'] or {}).get('adj')}; {s['compare']['reading']} dep={s['compare'].get('dependsOn')}" if s.get('compare') else '')
         for s in series))
+
+# ── checks ──
+checks = {}
+
+# 1. Do the tracker's GPS speeds match the MTA's own? Corridors where the MTA's matched stretch is at least 80% the
+#    corridor itself, July to October 2026, month by month (the tracker uses its ordinary weekdays; the MTA all weekdays).
+lv = []
+for key, m in MTA.items():
+    cid, d = key.split('|')
+    if m['share'] < 0.8:
+        continue
+    v = daily.get((cid, d), {})
+    for mo in ('2026-07', '2026-08', '2026-09', '2026-10'):
+        g = [x for k, x in v.items() if k.startswith(mo)]
+        if len(g) >= 8 and mo in m['months']:
+            lv.append({'key': key, 'm': mo, 'gps': R(statistics.mean(g)), 'mta': R(m['months'][mo]),
+                       'diff': R((statistics.mean(g) / m['months'][mo] - 1) * 100, 1)})
+if lv:
+    diffs = [x['diff'] for x in lv]
+    checks['level'] = {'n': len(lv), 'corridors': len({x['key'] for x in lv}), 'medianDiff': R(statistics.median(diffs), 1),
+                       'within5': sum(abs(x) <= 5 for x in diffs), 'within10': sum(abs(x) <= 10 for x in diffs),
+                       'min': min(diffs), 'max': max(diffs)}
+
+# 2. Is the MTA's wider stretch a fair stand-in for a corridor's seasonal swing? On corridors with nothing built or
+#    under way from July through October 2026, compare the GPS change from July-August to October with the MTA
+#    stretch's change over the same months.
+JA = [d for d in ALL_OK if '2026-07-01' <= d <= '2026-08-31']
+OC = [d for d in ALL_OK if '2026-10-01' <= d <= '2026-10-31']
+px = []
+for p in P['projects']:
+    if touched(p, '2026-07-01', '2026-10-31'):
+        continue
+    for c in p.get('corridors', []):
+        cid = f"{p['id']}-{c['key']}"
+        for d in (['fwd'] if c.get('oneWay') else ['fwd', 'back']):
+            m, v = MTA.get(f'{cid}|{d}'), daily.get((cid, d), {})
+            if not m or COR[cid]['miles'] < MIN_MILES_UNTOUCHED:
+                continue
+            x, y = [v[k] for k in JA if k in v], [v[k] for k in OC if k in v]
+            mm = m['months']
+            if len(x) >= MIN_DAYS and len(y) >= MIN_DAYS and all(k in mm for k in ('2026-07', '2026-08', '2026-10')):
+                gps = (statistics.mean(y) / statistics.mean(x) - 1) * 100
+                mta = (mm['2026-10'] / ((mm['2026-07'] * 22 + mm['2026-08'] * 21) / 43) - 1) * 100
+                px.append({'name': p['name'], 'key': f'{cid}|{d}', 'gps': R(gps, 1), 'mta': R(mta, 1), 'share': m['share']})
+if len(px) >= 3:
+    g, t = [x['gps'] for x in px], [x['mta'] for x in px]
+    mg, mt = statistics.mean(g), statistics.mean(t)
+    corr = sum((a - mg) * (b - mt) for a, b in zip(g, t)) / math.sqrt(sum((a - mg) ** 2 for a in g) * sum((b - mt) ** 2 for b in t))
+    checks['proxy'] = {'n': len(px), 'medianAbsGap': R(statistics.median(abs(a - b) for a, b in zip(g, t)), 1),
+                       'corr': R(corr, 2), 'gpsMedian': R(statistics.median(g), 1), 'mtaMedian': R(statistics.median(t), 1),
+                       'list': px}
+
+# 3. False alarms: run the same test on every untouched street, for every comparison window on the page, as if it
+#    were a project (its own usual swing; the other untouched streets as the comparison group).
+fa, seen = [], set()
+for p in projects:
+    for sr in [x for x in p['series'] if x.get('compare')][:1]:
+        c = sr.get('compare')
+        if not c or not c['untouched']:
+            continue
+        A = [d for d in ALL_OK if c['beforeRange'][0] <= d <= c['beforeRange'][1]]
+        B = [d for d in ALL_OK if c['afterRange'][0] <= d <= c['afterRange'][1]]
+        for o in c['untouched']['list']:
+            tag = (o['key'], p['id'])
+            if tag in seen:
+                continue
+            seen.add(tag)
+            cid, d = o['key'].split('|')
+            v = daily[(cid, d)]
+            ua, ub = [k for k in A if k in v], [k for k in B if k in v]
+            if len(ua) < MIN_DAYS or len(ub) < MIN_DAYS:
+                continue
+            se = seasonal(o['key'], ua, ub)
+            if not se:
+                continue
+            r = reading(adj_ci(boot(v, ua, ub)[1], se), adj_vals(c['untouched'], o['name']))
+            if r:
+                fa.append({'street': o['name'], 'key': o['key'], 'window': [c['beforeRange'], c['afterRange']],
+                           'reading': r, 'adj': o['adj']})
+if fa:
+    checks['falseAlarms'] = {'tests': len(fa), 'flagged': sum(x['reading'] != 'within' for x in fa),
+                             'list': [x for x in fa if x['reading'] != 'within']}
+    pool = sorted(x['adj'] for x in fa)
+    checks['placebo'] = {'n': len(pool), 'min': pool[0], 'max': pool[-1], 'median': R(statistics.median(pool), 1)}
+    for p in projects:   # where each project's figure falls among every placebo on the page
+        for sr in p['series']:
+            c = sr.get('compare')
+            if c and c['beyondUsual'] is not None:
+                c['placeboRank'] = {'above': sum(c['beyondUsual'] > x for x in pool), 'of': len(pool)}
+print('checks', json.dumps({k: {a: b for a, b in v.items() if a != 'list'} for k, v in checks.items()}))
+print('proxy', [(x['key'], x['gps'], x['mta']) for x in checks.get('proxy', {}).get('list', [])])
+print('false alarms', [(x['key'], x['window'], x['reading'], x['adj']) for x in checks.get('falseAlarms', {}).get('list', [])])
+print('level outliers', [(x['key'], x['m'], x['gps'], x['mta'], x['diff']) for x in lv if abs(x['diff']) > 10])
+print('depends', [(p['id'], s['dir'], s['compare'].get('dependsOn')) for p in projects for s in p['series'] if s.get('compare') and s['compare'].get('dependsOn')])
 
 # ── the network as a whole: MTA weekday speeds, 7 a.m. to 7 p.m., local, limited and Select Bus routes ──
 raw = json.load(open(os.path.join(WORK, 'mta/routes_monthly_raw.json')))
@@ -277,6 +402,6 @@ other = json.load(open(os.path.join(PROJECT, 'data/spotlight/other-lanes.json'))
 
 json.dump({'built': dt.date.today().isoformat(), 'asOf': P['asOf'], 'lastDay': LAST, 'firstDay': all_dates[0],
            'projects': projects, 'policies': P.get('policies', []), 'plan': P.get('plan'),
-           'network': network, 'earlier': other['projects'], 'earlierCopy': other.get('copy')},
+           'network': network, 'checks': checks, 'earlier': other['projects'], 'earlierCopy': other.get('copy')},
           open(OUT, 'w'), separators=(',', ':'))
 print('wrote', OUT)
