@@ -57,7 +57,9 @@
     var step = Math.pow(10, Math.floor(Math.log10((ymax - ymin) || 1)));
     [1, 2, 2.5, 5, 10].some(function (k) { if ((ymax - ymin) / (step * k) <= 6) { step *= k; return true; } return false; });
     ymax = Math.ceil(ymax / step) * step;
-    function X(x) { return m.l + (xmax === xmin ? 0.5 : (x - xmin) / (xmax - xmin)) * (W - m.l - m.r); }
+    var isBar = spec.kind === 'bar', nxs = xs.filter(function (v, i) { return xs.indexOf(v) === i; }).length;
+    var pad = isBar ? (W - m.l - m.r) / nxs / 2 : 0;
+    function X(x) { return m.l + pad + (xmax === xmin ? 0.5 : (x - xmin) / (xmax - xmin)) * (W - m.l - m.r - 2 * pad); }
     function Y(y) { return m.t + (1 - (y - ymin) / (ymax - ymin || 1)) * (H - m.t - m.b); }
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(spec.title) + '">';
     for (var v = ymin; v <= ymax + 1e-9; v += step) {
@@ -70,11 +72,12 @@
       for (var x = Math.ceil(xmin / every) * every; x <= xmax; x += every)
         svg += '<text x="' + X(x) + '" y="' + (H - 10) + '" text-anchor="middle">' + x + '</text>';
     }
-    var bar = spec.kind === 'bar' && spec.series.length === 1;
+    var bar = spec.kind === 'bar';
+    var nx = xs.filter(function (v, i) { return xs.indexOf(v) === i; }).length;
     spec.series.forEach(function (s, i) {
       var col = tok(box, INKS[i % INKS.length]);
       if (bar) {
-        var bw = Math.max(2, (W - m.l - m.r) / (s.points.length) * 0.72);
+        var bw = Math.max(2, (W - m.l - m.r) / nx * 0.72);
         s.points.forEach(function (p) {
           var y0 = Y(Math.max(0, ymin)), y1 = Y(p[1]);
           svg += '<rect x="' + (X(p[0]) - bw / 2) + '" y="' + Math.min(y0, y1) + '" width="' + bw + '" height="' + Math.abs(y0 - y1) + '" fill="' + col + '"/>';

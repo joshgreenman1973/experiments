@@ -160,7 +160,7 @@ def foot(depth, facts_js):
 </footer>
 </div>
 <script>window.FACTS={facts_js};</script>
-<script src="{up}site.js?v=3"></script>
+<script src="{up}site.js?v=4"></script>
 </body>
 </html>
 """
@@ -208,8 +208,9 @@ def build_issue(d, facts, all_levers):
     present = [("main", "Summary"), ("levers", "Levers")]
 
     sections = []
-    ch = d.get("chart")
-    if ch and ch.get("series"):
+    for ch in [d.get("chart")] + d.get("more_charts", []):
+        if not (ch and ch.get("series")):
+            continue
         spec = {"title": ch["title"], "unit": ch.get("unit", ""), "kind": ch.get("kind", "line"),
                 "series": [{"label": s["label"], "points": [numx(pt) for pt in s["points"]]} for s in ch["series"]]}
         keys = "".join(f'<span class="key"><i style="background:var(--{["accent","cobalt","sun","mint","lilac","cyan"][i % 6]})"></i>{E(s["label"])}</span>'
