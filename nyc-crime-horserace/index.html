@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In 1993, car theft was New York City’s most common major crime. By 2025 it ranked fourth</title>
+<meta name="description" content="Complaints for the seven major felony offenses in New York City, year by year from 1993 to 2025, with 2026 so far.">
+<link rel="stylesheet" href="https://use.typekit.net/nlh6iak.css">
+<link rel="stylesheet" href="https://vital-city-nyc.github.io/vital-city-design-system/charts/chart-theme.css">
+<style>
+:root{--vc-black:#050507;--vc-cloud:#dddddd;--vc-charcoal:#707175;--vc-orange:#ff7c53;--vc-cerulean:#217ebe;--sans:"halyard-text",Inter,"Helvetica Neue",Arial,sans-serif;
+  --rowh:44px;--labw:148px;--valw:66px;--axh:22px}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--sans);font-weight:400;font-size:1rem;line-height:1.5;color:#262626;background:#fff}
+a{color:inherit;text-decoration:underline;text-decoration-color:var(--vc-cerulean);text-underline-offset:2px}
+a:hover{color:var(--vc-cerulean)}
+main{max-width:47rem;margin:0 auto;padding:2rem 1.25rem 3rem}
+figure.chart{margin:0;border:1px solid var(--vc-black);background:#fff;padding:1.4rem 1.4rem 1.1rem}
+body.embed main{max-width:none;padding:0}
+body.embed figure.chart{border:none}
+.vc-chart__title{font-family:var(--sans);font-weight:900;font-size:1.25rem;line-height:1.25;color:var(--vc-black);margin:0 0 .3rem}
+.vc-chart__subtitle{font-family:var(--sans);font-weight:300;font-size:.95rem;line-height:1.35;color:var(--vc-charcoal);margin:0 0 1rem}
+
+/* The race */
+.race{position:relative;height:calc(var(--axh) + 7*var(--rowh));margin:0 0 .6rem}
+.plot{position:absolute;left:var(--labw);right:var(--valw);top:0;bottom:0}
+.tick{position:absolute;top:0;bottom:0;border-left:1px solid var(--vc-cloud)}
+.tick span{position:absolute;top:0;left:0;transform:translateX(-50%);font-size:.72rem;line-height:1;color:var(--vc-charcoal);background:#fff;padding:0 3px 4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tick:first-child span{transform:none;padding-left:0}
+.rows{position:absolute;left:0;right:0;top:var(--axh);bottom:0}
+.row{position:absolute;left:0;right:0;top:0;height:var(--rowh);will-change:transform}
+.row .lab{position:absolute;left:0;top:0;bottom:0;width:var(--labw);padding-right:10px;display:flex;align-items:center;justify-content:flex-end;text-align:right;font-size:.88rem;font-weight:600;line-height:1.1;color:var(--vc-black)}
+.row .track{position:absolute;left:var(--labw);right:var(--valw);top:7px;bottom:7px}
+.row .bar{position:absolute;left:0;top:0;bottom:0;min-width:2px}
+.row .val{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding-left:7px;font-size:.88rem;font-weight:700;color:var(--vc-black);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stamp{position:absolute;right:0;bottom:4px;text-align:right;pointer-events:none}
+.stamp .yr{display:block;font-weight:900;font-size:4rem;line-height:.95;color:var(--vc-black);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.stamp .tot{display:block;font-size:.85rem;color:var(--vc-charcoal);margin-top:2px}
+.stamp .tot b{color:var(--vc-black);font-weight:700;font-variant-numeric:tabular-nums}
+
+/* Controls */
+.controls{display:flex;align-items:flex-start;gap:14px;margin:0 0 1.1rem}
+.play{flex:none;display:inline-flex;align-items:center;gap:7px;min-width:92px;height:40px;padding:0 14px;border:1px solid var(--vc-black);background:#fff;color:var(--vc-black);font:700 .68rem var(--sans);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;border-radius:0}
+.play:hover,.play.on{background:var(--vc-black);color:#fff}
+.play svg{width:11px;height:11px;fill:currentColor;flex:none}
+.scrub{flex:1;min-width:0;padding-top:9px}
+.scrub input{-webkit-appearance:none;appearance:none;display:block;width:100%;height:22px;margin:0;background:transparent;cursor:pointer}
+.scrub input::-webkit-slider-runnable-track{height:2px;background:var(--vc-black)}
+.scrub input::-moz-range-track{height:2px;background:var(--vc-black)}
+.scrub input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-7px;background:var(--vc-orange);border:1px solid var(--vc-black);border-radius:0}
+.scrub input::-moz-range-thumb{width:14px;height:14px;background:var(--vc-orange);border:1px solid var(--vc-black);border-radius:0}
+.yrs{position:relative;height:1rem;margin:0 8px;font-size:.72rem;color:var(--vc-charcoal);font-variant-numeric:tabular-nums}
+.yrs span{position:absolute;top:0;transform:translateX(-50%)}
+.yrs span:first-child{transform:translateX(-8px)}
+.yrs span:last-child{transform:translateX(calc(-100% + 8px))}
+:focus-visible{outline:2px solid var(--vc-orange);outline-offset:2px}
+
+/* 2026 so far */
+.ytd{border-top:1px solid var(--vc-cloud);padding-top:.85rem;margin-bottom:.9rem}
+.ytd h4{font:700 .95rem/1.3 var(--sans);color:var(--vc-black);margin:0 0 .1rem}
+.ytd p{font-size:.82rem;font-weight:300;color:var(--vc-charcoal);margin:0 0 .5rem;line-height:1.4}
+table{border-collapse:collapse;width:100%}
+td{font-variant-numeric:tabular-nums}
+.ytd td:first-child,.ytd td:last-child,.all td:first-child,.all td:last-child{font-variant-numeric:normal}
+.ytd th,.ytd td{font-size:.84rem;padding:.34rem .5rem;border-bottom:1px solid var(--vc-cloud);text-align:right;line-height:1.3}
+.ytd th{font-weight:700;font-size:.72rem;color:var(--vc-charcoal);vertical-align:bottom;border-bottom-color:var(--vc-black)}
+.ytd th:first-child,.ytd td:first-child{text-align:left;padding-left:0}
+.ytd td:first-child{font-weight:600;color:var(--vc-black);white-space:nowrap}
+.ytd tbody tr:last-child td{border-bottom:0;font-weight:700;color:var(--vc-black)}
+.ytd td.now{font-weight:700;color:var(--vc-black)}
+.ytd td:last-child{white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;margin-right:7px;vertical-align:baseline}
+
+/* Data table */
+details{border-top:1px solid var(--vc-cloud);padding:.6rem 0}
+summary{font:700 .68rem var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--vc-black);cursor:pointer}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:.7rem}
+.all{min-width:680px}
+.all th,.all td{font-size:.76rem;padding:.3rem .45rem;border-bottom:1px solid var(--vc-cloud);text-align:right;white-space:nowrap;line-height:1.3}
+.all th{background:var(--vc-black);color:#fff;font-weight:700;white-space:normal;vertical-align:bottom}
+.all th:first-child,.all td:first-child{text-align:left;font-weight:700}
+.all td:last-child,.all th:last-child{text-align:left;padding-left:.8rem}
+.all tr.part td{background:#f7f7f4}
+.dl{display:inline-block;margin:.7rem 0 0;font-size:.8rem}
+.swipe{display:none;font-size:.72rem;color:var(--vc-charcoal);margin:.6rem 0 -.3rem}
+.method{font-size:.82rem;line-height:1.5;color:#262626;margin:.7rem 0 0;padding:0}
+.method p{margin:0 0 .6rem}
+.vc-chart__source{font-family:var(--sans);font-size:.75rem;line-height:1.45;color:var(--vc-charcoal);margin:.2rem 0 0;border-top:1px solid var(--vc-cloud);padding-top:.55rem}
+.vc-chart__source a{color:var(--vc-charcoal)}
+
+@media(max-width:560px){
+  :root{--rowh:40px;--labw:88px;--valw:56px}
+  main{padding:1rem .6rem 2rem}
+  figure.chart{padding:1rem .85rem .9rem}
+  .row .lab{font-size:.78rem;padding-right:7px}
+  .row .val{font-size:.8rem;padding-left:5px}
+  .stamp .yr{font-size:2.7rem}
+  .stamp .tot{font-size:.74rem}
+  .controls{gap:10px}
+  .play{min-width:84px;padding:0 10px}
+  .ytd th,.ytd td{font-size:.78rem;padding:.34rem .3rem}
+  .ytd th{font-size:.68rem}
+  .ytd td:first-child{white-space:normal}
+  .swipe{display:block}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<figure class="chart vc-chart" id="chart-crime-horserace">
+  <h3 class="vc-chart__title">In 1993, car theft was New York City’s most common major crime. By 2025 it ranked fourth, and major crime overall was down 72%</h3>
+  <p class="vc-chart__subtitle">Complaints for each of the seven major felony offenses recorded by the New York Police Department, by calendar year. Grand larceny auto is car theft</p>
+
+  <div class="race" id="race" role="img" aria-label="Animated bar chart ranking the seven major felony offenses in New York City by number of complaints in each year from 1993 to 2025. Every figure is in the data table below.">
+    <div class="plot" id="plot"></div>
+    <div class="rows" id="rows"></div>
+    <div class="stamp"><span class="yr" id="yr">1993</span><span class="tot">Year total: <b id="tot"></b></span></div>
+  </div>
+
+  <div class="controls">
+    <button class="play" id="play" type="button"><svg viewBox="0 0 10 10" aria-hidden="true"><path id="playicon" d="M1 0l8 5-8 5z"/></svg><span id="playtxt">Play</span></button>
+    <div class="scrub">
+      <input type="range" id="year" min="1993" max="2025" step="1" value="1993" aria-label="Year">
+      <div class="yrs" id="yrs" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <div class="ytd">
+    <h4>2026 so far: major crime is down 6.3% from the same weeks of 2025</h4>
+    <p>Complaints from Jan. 1 through Nov. 29, 2026, next to Jan. 1 through Nov. 29, 2025. These counts are preliminary and the year is incomplete, so 2026 is left out of the animation above.</p>
+    <table>
+      <thead><tr><th scope="col">Offense</th><th scope="col">2026 through Nov. 29</th><th scope="col">2025 through Nov. 29</th><th scope="col">Change</th></tr></thead>
+      <tbody id="ytdbody"></tbody>
+    </table>
+  </div>
+
+  <details id="datadetails">
+    <summary>See every number and its source</summary>
+    <p class="swipe">Swipe sideways to see every column</p>
+    <div class="scroll"><table class="all" id="all"></table></div>
+    <a class="dl" id="dl" href="#" download="nyc-major-felonies-1993-2026.csv">Download these figures as a CSV file</a>
+  </details>
+
+  <details id="methoddetails">
+    <summary>How this chart was made</summary>
+    <div class="method">
+      <p><b>What is counted.</b> Each bar is the number of complaints the police department recorded in a calendar year for one of the seven major felony offenses: murder, rape, robbery, felony assault, burglary, grand larceny and grand larceny of a motor vehicle. The offenses follow New York State Penal Law definitions, which differ from the categories the FBI uses, so these counts will not match FBI figures for the city. A complaint is a reported crime, not an arrest or a conviction.</p>
+      <p><b>2000 to 2025.</b> From the department’s <a href="https://www.nyc.gov/assets/nypd/downloads/pdf/analysis_and_planning/historical-crime-data/seven-major-felony-offenses-2000-2025.pdf">table of seven major felony offenses, 2000 to 2025</a>, posted on its <a href="https://www.nyc.gov/site/nypd/stats/crime-statistics/historical.page">historical crime data page</a>. The table states the date each year was counted; 2025 is as of Jan. 19, 2026. Its notes say 2000 to 2005 come from a different records system than later years.</p>
+      <p><b>1993 to 1999.</b> The department’s historical table starts in 2000, so earlier years come from its weekly CompStat reports, which carry a few past full-year counts for comparison. 1993 and 1998 are in the <a href="https://www.nyc.gov/assets/nypd/downloads/pdf/crime_statistics/cs-en-us-city.pdf">current citywide report</a>. 1995 is in the <a href="https://web.archive.org/web/20070103192259/http://nyc.gov/html/nypd/pdf/chfdept/cscity.pdf">report for the week ending Dec. 31, 2006</a> and 1997 in the <a href="https://web.archive.org/web/20030417144645/http://nyc.gov/html/nypd/pdf/chfdept/cscity.pdf">report for the week ending April 6, 2003</a>, both saved by the Internet Archive. For 1994, 1996 and 1999 no department report with the figures could be found online; those three years come from the <a href="https://docs.google.com/spreadsheets/d/1X4y1-elHc1Evd5cstx_bkD1eSXK0CYTSXn_ulNnRyyk/">data sheet</a> Vital City published with <a href="https://www.vitalcitynyc.org/crime-in-new-york-city-trends-statistics/">“The State of Crime in New York City: 2025 and Beyond”</a> in February 2026. That sheet’s figures for 1993, 1995, 1997 and 1998 match the department’s reports exactly.</p>
+      <p><b>2026.</b> From the department’s <a href="sources/nypd-compstat-citywide-week-ending-2026-11-29.pdf">citywide CompStat report for the week ending Nov. 29, 2026</a> (a copy saved on Dec. 2, 2026; the department replaces the <a href="https://www.nyc.gov/assets/nypd/downloads/pdf/crime_statistics/cs-en-us-city.pdf">live report</a> every week). The percentage changes are the ones printed in that report. The report calls its figures preliminary and subject to revision.</p>
+      <p><b>The animation.</b> While it plays, bars glide from one year’s count to the next, so the numbers shown in between are not real counts. Paused, the chart always rests on a single year’s actual figures. “Year total” is the sum of the seven offenses. The scale is fixed at 120,000 so bar lengths can be compared across years.</p>
+      <p>This chart was built with AI assistance. Check any figure against its linked source before citing it.</p>
+    </div>
+  </details>
+
+  <p class="vc-chart__source">Sources: New York Police Department <a href="https://www.nyc.gov/site/nypd/stats/crime-statistics/historical.page">historical crime data</a> (2000 to 2025); <a href="https://www.nyc.gov/assets/nypd/downloads/pdf/crime_statistics/cs-en-us-city.pdf">citywide CompStat report</a>, week ending Nov. 29, 2026 (1993, 1998 and 2026 to date); archived CompStat reports from <a href="https://web.archive.org/web/20070103192259/http://nyc.gov/html/nypd/pdf/chfdept/cscity.pdf">2006</a> and <a href="https://web.archive.org/web/20030417144645/http://nyc.gov/html/nypd/pdf/chfdept/cscity.pdf">2003</a> (1995, 1997); <a href="https://docs.google.com/spreadsheets/d/1X4y1-elHc1Evd5cstx_bkD1eSXK0CYTSXn_ulNnRyyk/">Vital City data sheet</a> (1994, 1996, 1999). 2026 figures are preliminary.</p>
+</figure>
+</main>
+
+<script>
+/* ---------- Embed mode ---------- */
+if (new URLSearchParams(location.search).get('embed') === '1') {
+  document.body.classList.add('embed');
+  const postHeight = () => {
+    const el = document.querySelector('figure.chart');
+    if (!el || innerWidth < 50) return;
+    const h = Math.ceil(el.getBoundingClientRect().height);
+    if (h > 0) parent.postMessage({ type: 'vc-embed-height', id: 'nyc-crime-horserace', height: h }, '*');
+  };
+  window.addEventListener('load', postHeight);
+  window.addEventListener('resize', postHeight);
+  document.addEventListener('toggle', postHeight, true);
+  let n = 0; const t = setInterval(() => { postHeight(); if (++n > 20) clearInterval(t); }, 300);
+}
+
+/* ---------- Sources ---------- */
+const SRC = {
+  hist:   { short: 'NYPD historical table', label: 'NYPD historical table, 2000 to 2025', url: 'https://www.nyc.gov/assets/nypd/downloads/pdf/analysis_and_planning/historical-crime-data/seven-major-felony-offenses-2000-2025.pdf' },
+  cs:     { short: 'CompStat, Nov. 29, 2026', label: 'NYPD CompStat report, week ending Nov. 29, 2026', url: 'https://www.nyc.gov/assets/nypd/downloads/pdf/crime_statistics/cs-en-us-city.pdf' },
+  cscopy: { short: 'CompStat, Nov. 29, 2026', label: 'NYPD CompStat report, week ending Nov. 29, 2026 (saved copy)', url: 'sources/nypd-compstat-citywide-week-ending-2026-11-29.pdf' },
+  cs2006: { short: 'CompStat, Dec. 31, 2006', label: 'NYPD CompStat report, week ending Dec. 31, 2006 (Internet Archive)', url: 'https://web.archive.org/web/20070103192259/http://nyc.gov/html/nypd/pdf/chfdept/cscity.pdf' },
+  cs2003: { short: 'CompStat, April 6, 2003', label: 'NYPD CompStat report, week ending April 6, 2003 (Internet Archive)', url: 'https://web.archive.org/web/20030417144645/http://nyc.gov/html/nypd/pdf/chfdept/cscity.pdf' },
+  vc:     { short: 'Vital City data sheet', label: 'Vital City data sheet, February 2026', url: 'https://docs.google.com/spreadsheets/d/1X4y1-elHc1Evd5cstx_bkD1eSXK0CYTSXn_ulNnRyyk/' }
+};
+
+/* ---------- Data ---------- */
+/* Offenses in palette order (ranked by 1993 count): Vital City categorical colors 1-7. */
+const OFF = [
+  { key: 'gla',  name: 'Grand larceny auto', color: '#ff7c53' },
+  { key: 'burg', name: 'Burglary',           color: '#dde44c' },
+  { key: 'rob',  name: 'Robbery',            color: '#217ebe' },
+  { key: 'gl',   name: 'Grand larceny',      color: '#e7466d' },
+  { key: 'fa',   name: 'Felony assault',     color: '#cea9be' },
+  { key: 'rape', name: 'Rape',               color: '#394882' },
+  { key: 'mur',  name: 'Murder',             color: '#9b9fbc' }
+];
+/* year: [gla, burg, rob, gl, fa, rape, mur, sourceKey] */
+const Y = {
+  1993: [111622,100936,85892,85737,41121,3225,1927,'cs'],
+  1994: [94523,90383,72550,75459,39773,3196,1582,'vc'],
+  1995: [71798,75649,59733,65425,35528,3018,1181,'cs2006'],
+  1996: [59465,61986,49324,58690,30615,2888,984,'vc'],
+  1997: [51312,54866,44335,55686,30259,2783,767,'cs2003'],
+  1998: [43315,47181,39003,51461,28848,2476,629,'cs'],
+  1999: [38976,41348,35654,50139,25962,2089,667,'vc'],
+  2000: [35442,38352,32562,49631,25924,2068,673,'hist'],
+  2001: [29531,32763,28202,46329,23453,1981,649,'hist'],
+  2002: [26656,31275,27229,45771,21147,2144,587,'hist'],
+  2003: [23413,29110,25989,46751,19139,2070,597,'hist'],
+  2004: [20884,26976,24373,48763,18622,1905,570,'hist'],
+  2005: [18246,24117,24722,48243,17750,1858,539,'hist'],
+  2006: [15745,23143,23739,46625,17309,1525,596,'hist'],
+  2007: [13174,21762,21809,44924,17493,1351,496,'hist'],
+  2008: [12482,20725,22401,44242,16284,1299,523,'hist'],
+  2009: [10670,19430,18601,39580,16773,1205,471,'hist'],
+  2010: [10329,18600,19486,37835,16956,1373,536,'hist'],
+  2011: [9314,18720,19717,38501,18482,1420,515,'hist'],
+  2012: [8093,19168,20144,42497,19381,1445,419,'hist'],
+  2013: [7400,17429,19128,45368,20297,1378,335,'hist'],
+  2014: [7664,16765,16539,43862,20207,1352,333,'hist'],
+  2015: [7332,15125,16931,44005,20270,1438,352,'hist'],
+  2016: [6327,12990,15500,44279,20847,1438,335,'hist'],
+  2017: [5676,12083,13956,43150,20052,1449,292,'hist'],
+  2018: [5428,11687,12913,43558,20208,1794,295,'hist'],
+  2019: [5430,10783,13371,43250,20698,1755,319,'hist'],
+  2020: [9037,15478,13106,35505,20572,1427,468,'hist'],
+  2021: [10415,12811,13831,40870,22835,1491,488,'hist'],
+  2022: [13749,15746,17411,51565,26063,1617,438,'hist'],
+  2023: [15795,13773,16910,50586,27876,1455,391,'hist'],
+  2024: [14199,13070,16580,48450,29461,1748,382,'hist'],
+  2025: [13523,12798,15075,48061,29838,2048,309,'hist']
+};
+/* Year to date, Jan. 1 through Nov. 29, from the CompStat report for the week ending Nov. 29, 2026.
+   Percent changes are the report's own. Order matches OFF. */
+const YTD = {
+  y2026: [11231,10211,12311,41502,27881,1915,253],
+  y2025: [12508,11790,14005,44324,27534,1895,293],
+  pct:   [-10.2,-13.4,-12.1,-6.4,1.3,1.1,-13.7],
+  total: [105304,112349,-6.27]
+};
+
+const Y0 = 1993, Y1 = 2025, MAX = 120000, PER_YEAR = 850;
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const sum = a => a.slice(0, 7).reduce((x, y) => x + y, 0);
+const $ = id => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Build the race ---------- */
+const rowsEl = $('rows'), plotEl = $('plot');
+const rows = OFF.map((o, i) => {
+  const r = document.createElement('div'); r.className = 'row';
+  r.innerHTML = '<div class="lab"></div><div class="track"><div class="bar"></div><div class="val"></div></div>';
+  r.querySelector('.lab').textContent = o.name;
+  r.querySelector('.bar').style.background = o.color;
+  rowsEl.appendChild(r);
+  return { el: r, bar: r.querySelector('.bar'), val: r.querySelector('.val'), y: null };
+});
+
+function drawTicks() {
+  const step = plotEl.clientWidth < 300 ? 50000 : 25000;
+  plotEl.innerHTML = '';
+  for (let v = 0; v <= 100000; v += step) {
+    const t = document.createElement('div'); t.className = 'tick';
+    t.style.left = (v / MAX * 100) + '%';
+    t.innerHTML = '<span>' + fmt(v) + '</span>';
+    plotEl.appendChild(t);
+  }
+}
+drawTicks();
+addEventListener('resize', () => { drawTicks(); snap = true; kick(); });
+
+const yrsEl = $('yrs');
+(innerWidth < 480 ? [1993, 2005, 2015, 2025] : [1993, 2000, 2005, 2010, 2015, 2020, 2025]).forEach(y => {
+  const s = document.createElement('span'); s.textContent = y;
+  s.style.left = ((y - Y0) / (Y1 - Y0) * 100) + '%';
+  yrsEl.appendChild(s);
+});
+
+/* ---------- Animation state ---------- */
+let t = Y0, goal = Y0, playing = false, last = 0, raf = 0, snap = true;
+const slider = $('year'), playBtn = $('play'), playTxt = $('playtxt'), playIcon = $('playicon');
+const ICON = { play: 'M1 0l8 5-8 5z', pause: 'M1 0h3v10H1zM6 0h3v10H6z', replay: 'M5 1a4 4 0 1 0 4 4H7.6A2.6 2.6 0 1 1 5 2.4V4l3-2.3L5 0z' };
+
+function valuesAt(tt) {
+  const a = Math.floor(tt), b = Math.min(Y1, a + 1), f = tt - a;
+  return OFF.map((_, i) => Y[a][i] + (Y[b][i] - Y[a][i]) * f);
+}
+function render(dt) {
+  const tt = reduced ? Math.round(t) : t;
+  const v = valuesAt(tt);
+  const order = v.map((x, i) => i).sort((a, b) => v[b] - v[a] || a - b);
+  const rowH = rows[0].el.offsetHeight;
+  const k = snap || reduced ? 1 : 1 - Math.exp(-dt / 110);
+  let moving = false;
+  order.forEach((idx, rank) => {
+    const r = rows[idx], target = rank * rowH;
+    if (r.y === null) r.y = target;
+    r.y += (target - r.y) * k;
+    if (Math.abs(target - r.y) < 0.3) r.y = target; else moving = true;
+    r.el.style.transform = 'translateY(' + r.y.toFixed(2) + 'px)';
+    const p = v[idx] / MAX * 100;
+    r.bar.style.width = p + '%';
+    r.val.style.left = p + '%';
+    r.val.textContent = fmt(v[idx]);
+  });
+  const yr = Math.min(Y1, Math.floor(tt + 1e-6));
+  $('yr').textContent = yr;
+  $('tot').textContent = fmt(v.reduce((x, y) => x + y, 0));
+  if (playing) { slider.value = yr; slider.setAttribute('aria-valuetext', String(yr)); }
+  snap = false;
+  return moving;
+}
+function frame(now) {
+  const dt = Math.min(64, now - (last || now)); last = now;
+  let busy = false;
+  if (playing) {
+    t = Math.min(Y1, t + dt / PER_YEAR);
+    if (t >= Y1) { t = goal = Y1; setPlaying(false, true); } else busy = true;
+  } else if (t !== goal) {
+    if (reduced) t = goal;
+    else { t += (goal - t) * (1 - Math.exp(-dt / 90)); if (Math.abs(goal - t) < 0.004) t = goal; }
+    busy = t !== goal;
+  }
+  const moving = render(dt);
+  raf = (busy || moving) ? requestAnimationFrame(frame) : 0;
+}
+function kick() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
+function setPlaying(on, ended) {
+  playing = on;
+  playBtn.classList.toggle('on', on);
+  const state = on ? 'pause' : (ended || t >= Y1 ? 'replay' : 'play');
+  playTxt.textContent = state === 'pause' ? 'Pause' : state === 'replay' ? 'Replay' : 'Play';
+  playIcon.setAttribute('d', ICON[state]);
+  if (!on) { goal = Math.round(t); slider.value = goal; slider.setAttribute('aria-valuetext', String(goal)); }
+  kick();
+}
+playBtn.addEventListener('click', () => {
+  userTouched = true;
+  if (playing) return setPlaying(false);
+  if (t >= Y1) { t = goal = Y0; snap = true; }
+  setPlaying(true);
+});
+slider.addEventListener('input', () => {
+  userTouched = true;
+  if (playing) setPlaying(false);
+  goal = +slider.value; slider.setAttribute('aria-valuetext', slider.value);
+  playTxt.textContent = goal >= Y1 ? 'Replay' : 'Play';
+  playIcon.setAttribute('d', ICON[goal >= Y1 ? 'replay' : 'play']);
+  kick();
+});
+
+/* Start on 1993; play once when the chart scrolls into view. */
+let userTouched = false;
+render(0);
+if (!reduced && 'IntersectionObserver' in window) {
+  const io = new IntersectionObserver(es => {
+    if (es.some(e => e.isIntersecting)) {
+      io.disconnect();
+      setTimeout(() => { if (!userTouched) setPlaying(true); }, 900);
+    }
+  }, { threshold: 0.6 });
+  io.observe($('race'));
+}
+
+/* ---------- 2026 so far ---------- */
+const pctTxt = p => (p > 0 ? 'Up ' : 'Down ') + Math.abs(p).toFixed(1) + '%';
+const csLink = n => '<a href="' + SRC.cscopy.url + '">' + n + '</a>';
+/* Listed in order of 2026 count */
+$('ytdbody').innerHTML = OFF.map((o, i) => i).sort((a, b) => YTD.y2026[b] - YTD.y2026[a]).map(i =>
+  '<tr><td><span class="sw" style="background:' + OFF[i].color + '"></span>' + OFF[i].name + '</td><td class="now">' + csLink(fmt(YTD.y2026[i])) +
+  '</td><td>' + csLink(fmt(YTD.y2025[i])) + '</td><td>' + csLink(pctTxt(YTD.pct[i])) + '</td></tr>').join('') +
+  '<tr><td>All seven</td><td class="now">' + csLink(fmt(YTD.total[0])) + '</td><td>' + csLink(fmt(YTD.total[1])) + '</td><td>' + csLink(pctTxt(YTD.total[2])) + '</td></tr>';
+
+/* ---------- Full data table and CSV ---------- */
+const COLS = [6, 5, 2, 4, 1, 3, 0]; /* NYPD's order: murder, rape, robbery, felony assault, burglary, grand larceny, grand larceny auto */
+const srcLink = k => '<a href="' + SRC[k].url + '" title="' + SRC[k].label + '">' + SRC[k].short + '</a>';
+let html = '<thead><tr><th scope="col">Year</th>' + COLS.map(c => '<th scope="col">' + OFF[c].name + '</th>').join('') + '<th scope="col">Total</th><th scope="col">Source</th></tr></thead><tbody>';
+const csv = [['Year'].concat(COLS.map(c => OFF[c].name), ['Total', 'Source', 'Source link'])];
+for (let y = Y0; y <= Y1; y++) {
+  const d = Y[y], k = d[7];
+  html += '<tr><td>' + y + '</td>' + COLS.map(c => '<td>' + fmt(d[c]) + '</td>').join('') + '<td>' + fmt(sum(d)) + '</td><td>' + srcLink(k) + '</td></tr>';
+  csv.push([y].concat(COLS.map(c => d[c]), [sum(d), SRC[k].label, SRC[k].url]));
+}
+[['2026, Jan. 1 to Nov. 29', YTD.y2026, YTD.total[0]], ['2025, Jan. 1 to Nov. 29', YTD.y2025, YTD.total[1]]].forEach(([lab, d, tot]) => {
+  html += '<tr class="part"><td>' + lab + '</td>' + COLS.map(c => '<td>' + fmt(d[c]) + '</td>').join('') + '<td>' + fmt(tot) + '</td><td>' + srcLink('cscopy') + ' (preliminary)</td></tr>';
+  csv.push([lab].concat(COLS.map(c => d[c]), [tot, SRC.cs.label + ' (preliminary)', SRC.cs.url]));
+});
+$('all').innerHTML = html + '</tbody>';
+$('dl').href = URL.createObjectURL(new Blob([csv.map(r => r.map(c => /[",]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(',')).join('\n')], { type: 'text/csv' }));
+</script>
+</body>
+</html>
