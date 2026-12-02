@@ -7,9 +7,11 @@ final class SignData {
         let side: String
         let rules: [Int]                                    // indexes into `rules`
         let pointStart: Int, pointCount: Int
+        let sweeps: [Int]                                   // [visited, days, early, typical, late] or []
     }
 
     let pulled: String
+    let sweepsFrom: String, sweepsTo: String
     let names: [String]
     let rules: [Rule]
     let faces: [Face]
@@ -22,6 +24,9 @@ final class SignData {
               let rawRules = root["rules"] as? [[Int]],
               let rawFaces = root["faces"] as? [[Any]] else { throw CocoaError(.fileReadCorruptFile) }
         self.pulled = root["pulled"] as? String ?? ""
+        let sw = root["sweeps"] as? [String: Any]
+        self.sweepsFrom = sw?["from"] as? String ?? ""
+        self.sweepsTo = sw?["to"] as? String ?? ""
         self.names = names
         self.rules = rawRules.map { Rule(days: $0[0], start: $0[1], end: $0[2], night: $0[3] == 1) }
         var faces: [Face] = []
@@ -30,7 +35,8 @@ final class SignData {
             guard let b = f[0] as? Int, let s = f[1] as? Int, let fr = f[2] as? Int, let to = f[3] as? Int,
                   let side = f[4] as? String, let r = f[5] as? [Int], let ps = f[6] as? Int, let pc = f[7] as? Int
             else { throw CocoaError(.fileReadCorruptFile) }
-            faces.append(Face(borough: b, street: s, from: fr, to: to, side: side, rules: r, pointStart: ps, pointCount: pc))
+            let sweeps = f.count > 9 ? (f[9] as? [Int] ?? []) : []
+            faces.append(Face(borough: b, street: s, from: fr, to: to, side: side, rules: r, pointStart: ps, pointCount: pc, sweeps: sweeps))
         }
         self.faces = faces
         let n = points.count / 8
@@ -65,8 +71,10 @@ final class SignData {
 
     func spot(_ i: Int, from p: Coord) -> Spot {
         let f = faces[i], l = line(f)
+        let w = f.sweeps
+        let sweeper = w.count == 5 ? Sweeper(visited: w[0], days: w[1], early: w[2], typical: w[3], late: w[4], from: sweepsFrom, to: sweepsTo) : nil
         return Spot(borough: names[f.borough], street: names[f.street], from: names[f.from], to: names[f.to], side: f.side,
-                    rules: f.rules.map { rules[$0] }, line: l, distance: Geo.distance(p, toLine: l))
+                    rules: f.rules.map { rules[$0] }, line: l, distance: Geo.distance(p, toLine: l), sweeper: sweeper)
     }
 
     /// Faces with at least one sign inside the box, or nil if there are more than `limit`
@@ -80,6 +88,13 @@ final class SignData {
             if f >= 0 { seen.insert(f); if seen.count > limit { return nil } }
         }
         return seen.map(Int.init)
+    }
+
+    /// The sweeper record for a saved spot (cars parked before the app had sweeper data, or parked on the other phone).
+    func sweeper(for s: Spot) -> Sweeper? {
+        let key = [s.borough, s.street, Names.blockKey(s.from, s.to)].joined(separator: "|")
+        guard let i = byBlock[key]?.first(where: { faces[$0].side == s.side }) else { return nil }
+        return spot(i, from: s.line.first ?? Coord(0, 0)).sweeper
     }
 
     /// The same block's other side, if city records have a broom sign on it.

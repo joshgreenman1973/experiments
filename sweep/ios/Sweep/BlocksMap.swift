@@ -177,6 +177,11 @@ struct BlocksMapView: View {
                 if let h = next {
                     Text(h <= 0 ? "Cleaning now" : "Next cleaning in \(Status.span(h))").font(Theme.body(14)).foregroundStyle(Theme.fg2)
                 }
+                if let sw = s.sweeper {
+                    Text(sw.visited == 0 ? "Sweeper: no GPS visits on its cleaning days"
+                         : "Sweeper came \(sw.visited) of \(sw.days) cleaning days" + (sw.typical >= 0 && sw.visited >= 3 ? ", usually around \(Clock.text(Sweeper.round5(sw.typical)))" : ""))
+                        .font(Theme.body(14)).foregroundStyle(sw.oftenSkipped ? Theme.orange : Theme.fg2)
+                }
             }
         }
     }

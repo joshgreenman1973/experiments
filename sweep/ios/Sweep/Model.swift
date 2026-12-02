@@ -46,6 +46,35 @@ struct Coord: Hashable, Codable {
 
 /// One side of one block, as the app offers it when you park.
 /// `rules` is empty when city records show no street-cleaning sign on that side.
+/// How the Sanitation Department's mechanical broom actually showed up on a block side's cleaning
+/// days, from its GPS records (SweepNYC, NYC Open Data c23c-uwsm). Worked out when the app's data
+/// is built (tools/build_data.py), over the months in `from`...`to`.
+struct Sweeper: Hashable, Codable {
+    let visited: Int     // cleaning days the broom's GPS touched this street during this side's hours
+    let days: Int        // cleaning days counted (holidays and days the city's data is thin left out)
+    let early: Int, typical: Int, late: Int   // arrival minute: 25th, 50th, 75th percentile; -1 unknown
+    let from: String, to: String              // "2026-05-01"
+
+    var share: Double { days > 0 ? Double(visited) / Double(days) : 0 }
+    var oftenSkipped: Bool { share < 0.5 }
+
+    /// "around 9:50 am, most days between 9:35 and 10:10 am"
+    var arrivalText: String? {
+        guard visited >= 3, typical >= 0 else { return nil }
+        let t = "around \(Clock.text(Self.round5(typical)))"
+        let a = Self.round5(early), b = Self.round5(late)
+        return b - a >= 15 ? "\(t), most days between \(Clock.text(a)) and \(Clock.text(b))" : t
+    }
+    /// "May 1 to Oct 31"
+    var spanText: String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        let g = DateFormatter(); g.locale = Locale(identifier: "en_US"); g.dateFormat = "MMM d"
+        guard let a = f.date(from: from), let b = f.date(from: to) else { return "recent months" }
+        return "\(g.string(from: a)) to \(g.string(from: b))"
+    }
+    static func round5(_ m: Int) -> Int { Int((Double(m) / 5).rounded()) * 5 }
+}
+
 struct Spot: Identifiable, Hashable, Codable {
     let borough: String
     let street: String
@@ -55,6 +84,7 @@ struct Spot: Identifiable, Hashable, Codable {
     let rules: [Rule]       // most-posted rule first
     let line: [Coord]       // the sign positions along the curb
     var distance: Double    // meters from the car when it was matched
+    var sweeper: Sweeper? = nil   // how often the broom really came (nil: not known for this side)
     var id: String { [borough, street, Names.blockKey(from, to), side].joined(separator: "|") }
 
     var primary: Rule? { rules.first }

@@ -184,11 +184,13 @@ def main():
 
     # Signs only mark part of a block (one sign = a dot). Redraw each side along the street's own
     # centerline, corner to corner, pushed out to the side of the street the signs are on.
-    out_faces, pts, stats = blockify(out_faces, pts, names)
+    out_faces, pts, stats, face_phys = blockify(out_faces, pts, names)
     print("block geometry:", stats)
+    visits = sweeper_stats(out_faces, face_phys, rules)
 
     os.makedirs(OUT, exist_ok=True)
     json.dump({"source": "NYC DOT Parking Regulation Locations and Signs (nfid-uabd)", "pulled": pulled,
+               "sweeps": {"source": "DSNY SweepNYC Street Cleaning (c23c-uwsm)", "from": visits["from"], "to": visits["to"]},
                "names": names, "rules": rules, "faces": out_faces}, open(os.path.join(OUT, "faces.json"), "w"), separators=(",", ":"))
     with open(os.path.join(OUT, "points.bin"), "wb") as fh:
         for la, lo in pts:
@@ -201,6 +203,83 @@ def main():
     print(f"{multi} faces have more than one posted rule")
 
 
+VISITS = os.path.join(os.path.dirname(__file__), "cache", "visits.json")
+
+
+def holiday_days(years):
+    """Suspension days (yyyymmdd ints) from DOT's alternate side calendar files."""
+    out = set()
+    for y in years:
+        path = os.path.join(os.path.dirname(__file__), "..", "ios", "Sweep", "Data", f"asp-{y}.ics")
+        try:
+            text = open(path).read() if os.path.exists(path) else urllib.request.urlopen(urllib.request.Request(
+                f"https://www.nyc.gov/html/dot/downloads/misc/{y}-alternate-side.ics", headers={"User-Agent": "Sweep-build/1.0"}), timeout=60).read().decode()
+        except Exception as e:
+            sys.exit(f"no holiday calendar for {y}: {e}")
+        out |= {int(m) for m in re.findall(r"DTSTART[^:]*:(\d{8})", text)}
+    return out
+
+
+def sweeper_stats(faces, face_phys, rules):
+    """Append to each face how often DSNY's broom GPS touched its street on its posted cleaning days
+    (SweepNYC, c23c-uwsm): [days visited, cleaning days counted, 25th/50th/75th percentile arrival
+    minute], or [] when it can't be said. The GPS records a street segment, not a side of the street,
+    so a visit on this side's day and hours is counted as this side's sweep."""
+    from datetime import date, timedelta
+    if not os.path.exists(VISITS):
+        sys.exit("no tools/cache/visits.json; run tools/fetch_visits.py first")
+    v = json.load(open(VISITS))
+    seg = v["seg"]
+    d0, d1 = date.fromisoformat(v["from"]), date.fromisoformat(v["to"])
+    # days the city's data is thin (a feed outage, a citywide suspension) say nothing about one block
+    # (compared with the same weekday: fewer routes run on some days of the week, Saturdays especially)
+    per_day = Counter(r[0] for rows in seg.values() for r in rows)
+    holidays = holiday_days(range(d0.year, d1.year + 1))
+    wd_of = lambda n: date(n // 10000, n // 100 % 100, n % 100).weekday()
+    by_wd = defaultdict(list)
+    for n, c in per_day.items():
+        if n not in holidays:
+            by_wd[wd_of(n)].append(c)
+    typical = {w: sorted(v)[len(v) // 2] for w, v in by_wd.items()}
+    days, k = [], d0
+    while k <= d1:
+        n = int(k.strftime("%Y%m%d"))
+        if n not in holidays and per_day.get(n, 0) >= 0.4 * typical.get(k.weekday(), 1e9):
+            days.append((n, (k.weekday() + 1) % 7))   # 0 = Sunday, the rule bits' order
+        k += timedelta(days=1)
+    told = Counter()
+    for i, f in enumerate(faces):
+        phys = face_phys.get(i)
+        if not phys or not f[5]:
+            f.append([]); told["no street match"] += 1; continue
+        mask, start, end, night = rules[f[5][0]]
+        lo, hi = start - 30, end + 30
+        by_day = defaultdict(list)
+        for pid in phys:
+            for d, a, b in seg.get(pid, []):
+                by_day[d].append((a, b))
+        if not by_day:
+            # no broom GPS on these segments on any day in six months: more likely a street the
+            # matching got wrong (or one DSNY doesn't sweep) than proof; say nothing
+            f.append([]); told["street never in the GPS records"] += 1; continue
+        sched = [d for d, wd in days if mask & (1 << wd)]
+        if len(sched) < 8:
+            f.append([]); told["too few cleaning days"] += 1; continue
+        hit, arrivals = 0, []
+        for d in sched:
+            times = [t for a, b in by_day.get(d, []) for t in (a, b) if lo <= t <= hi]
+            if times:
+                hit += 1
+                arrivals.append(min(times))
+        arrivals.sort()
+        q = lambda p: arrivals[min(len(arrivals) - 1, int(p * len(arrivals)))] if arrivals else -1
+        f.append([hit, len(sched), q(0.25), q(0.5), q(0.75)])
+        told["rated"] += 1
+        told["rated, came under half the time"] += hit * 2 < len(sched)
+    print(f"sweeper visits {v['from']}..{v['to']}, {len(days)} usable days:", dict(told))
+    return v
+
+
 CL_CACHE = os.path.join(os.path.dirname(__file__), "cache", "centerline.json")
 CL_API = "https://data.cityofnewyork.us/resource/inkn-q76z.json"
 
@@ -210,7 +289,7 @@ def fetch_centerline():
     import urllib.request, urllib.parse
     out, off = [], 0
     while True:
-        q = urllib.parse.urlencode({"$select": "the_geom,full_street_name,boroughcode,streetwidth,rw_type,objectid",
+        q = urllib.parse.urlencode({"$select": "the_geom,full_street_name,boroughcode,streetwidth,rw_type,objectid,physicalid",
                                     "$order": "objectid", "$limit": 50000, "$offset": off})
         for attempt in range(5):
             try:
@@ -253,7 +332,10 @@ BORO = {"MANHATTAN": "1", "BRONX": "2", "BROOKLYN": "3", "QUEENS": "4", "STATEN 
 
 def blockify(faces, pts, names):
     import math
-    rows = json.load(open(CL_CACHE)) if os.path.exists(CL_CACHE) and "--refresh" not in sys.argv else fetch_centerline()
+    fresh = "--refresh" in sys.argv or "--refresh-centerline" in sys.argv
+    rows = json.load(open(CL_CACHE)) if os.path.exists(CL_CACHE) and not fresh else fetch_centerline()
+    if rows and "physicalid" not in rows[0]:
+        rows = fetch_centerline()   # older cache, made before sweeper visits needed the segment ids
     LAT0, KX, KY = 40.7, 111320 * math.cos(math.radians(40.7)), 110574
     to_xy = lambda la, lo: ((lo + 74.0) * KX, (la - LAT0) * KY)
     to_ll = lambda x, y: (y / KY + LAT0, x / KX - 74.0)
@@ -267,11 +349,11 @@ def blockify(faces, pts, names):
         for ln in lines:
             if len(ln) >= 2:
                 w = float(r.get("streetwidth") or 30) * 0.3048
-                segs.append((r.get("boroughcode"), canon(r.get("full_street_name")), [to_xy(la, lo) for lo, la in ln], w))
+                segs.append((r.get("boroughcode"), canon(r.get("full_street_name")), [to_xy(la, lo) for lo, la in ln], w, r.get("physicalid")))
     # grid index of segments by vertex cell, and a node table to walk along a street between corners
     CELL = 60.0
     grid = defaultdict(set)
-    for i, (_, _, xy, _) in enumerate(segs):
+    for i, (_, _, xy, _, _) in enumerate(segs):
         for (x0, y0), (x1, y1) in zip(xy, xy[1:]):
             n = max(1, int(math.hypot(x1 - x0, y1 - y0) // CELL) + 1)
             for k in range(n + 1):
@@ -279,7 +361,7 @@ def blockify(faces, pts, names):
                 grid[(int((x0 + t * (x1 - x0)) // CELL), int((y0 + t * (y1 - y0)) // CELL))].add(i)
     key = lambda p: (round(p[0] / 1.5), round(p[1] / 1.5))
     nodes = defaultdict(list)
-    for i, (_, _, xy, _) in enumerate(segs):
+    for i, (_, _, xy, _, _) in enumerate(segs):
         nodes[key(xy[0])].append(i); nodes[key(xy[-1])].append(i)
 
     def seg_dist(p, xy):
@@ -304,7 +386,7 @@ def blockify(faces, pts, names):
                 if key(xy[0]) != node:
                     xy = xy[::-1]
                 line = line + xy[1:] if end else list(reversed(xy))[:-1] + line
-        return line, max(segs[k][3] for k in used)
+        return line, max(segs[k][3] for k in used), {segs[k][4] for k in used if segs[k][4]}
 
     def trim(line, cut):
         L = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(line, line[1:]))
@@ -341,6 +423,7 @@ def blockify(faces, pts, names):
 
     compass = {"N": (0, 1), "S": (0, -1), "E": (1, 0), "W": (-1, 0)}
     new_faces, new_pts = [], []
+    face_phys = {}   # new face index -> the CSCL physical ids of its street segments
     stats = Counter()
     for f in faces:
         boro, on, side = names[f[0]], names[f[1]], f[4]
@@ -357,7 +440,7 @@ def blockify(faces, pts, names):
         best = min(((sum(seg_dist(p, segs[i][2]) for p in P) / len(P), i) for i in cand), default=None)
         line = None
         if best and best[0] <= 25:
-            ch, width = chain(best[1], cn)
+            ch, width, phys = chain(best[1], cn)
             if max(seg_dist(p, ch) for p in P) <= 25 and len(ch) >= 2:
                 # which side: where the signs actually stand, else the side letter
                 vx, vy = ch[-1][0] - ch[0][0], ch[-1][1] - ch[0][1]
@@ -370,6 +453,21 @@ def blockify(faces, pts, names):
                 d = max(3.0, min(12.0, width / 2 - 1.5))
                 line = trim(offset(ch, d if left else -d), 7)
                 stats["full block"] += 1
+                # wide streets have separate service roads with the same name, and the sweeper and the
+                # parked cars are on those: count any same-name segment running right beside the signs
+                # (signs on a parkway are often recorded on the main roadway's line, ~20 m from the service
+                # road; take same-name segments within 30 m that lie on this side of the street, or in line)
+                def lateral(xy):
+                    m = sum((q[0] - ch[0][0]) * lx + (q[1] - ch[0][1]) * ly for q in xy) / len(xy) / (math.hypot(lx, ly) or 1)
+                    return m
+                beside = set()
+                for i in cand:
+                    if not segs[i][4] or min(seg_dist(p, segs[i][2]) for p in P) > 30:
+                        continue
+                    off = lateral(segs[i][2])
+                    if abs(off) < 4 or (off > 0) == left:
+                        beside.add(segs[i][4])
+                face_phys[len(new_faces)] = sorted(phys | beside)
         if line is None:
             stats["kept sign points"] += 1
             if not cand:
@@ -380,7 +478,7 @@ def blockify(faces, pts, names):
         nf = list(f); nf[6] = len(new_pts); nf[7] = len(line_ll)
         new_faces.append(nf); new_pts += line_ll
     stats["points"] = len(new_pts)
-    return new_faces, new_pts, dict(stats)
+    return new_faces, new_pts, dict(stats), face_phys
 
 
 if __name__ == "__main__":

@@ -56,6 +56,17 @@ TestFlight only: internal group "Me" and external group "Friends" (add each new 
   trims a few meters at each end and pushes the line out to the curb on the side the signs are on.
   About 93 percent of faces get a full block this way; the rest (no same-name street within 25 m,
   mostly named plazas, ramps and service roads) keep the sign points.
+- **Sweeper visits:** DSNY's SweepNYC Street Cleaning (`c23c-uwsm`), the time a mechanical broom's
+  GPS passed each centerline segment (physical id). `python3 tools/fetch_visits.py [months]` keeps
+  one row per segment per day (first and last pass) in `tools/cache/visits.json`; `build_data.py`
+  then rates each side: on its posted cleaning days (holidays and days with under 40 percent of that
+  weekday's usual citywide records left out), did a broom pass during the posted hours, give or take
+  30 minutes, and when. A side's segments are the matched centerline chain plus same-name segments
+  within 30 m on its side of the street (service roads: parkway signs are often recorded on the
+  main roadway's line, ~20 m from the service road the broom drives). A street with no GPS at all in
+  the period is left unrated rather than shown as never swept. The city releases these records
+  about a month late, so this is a pattern, not live tracking. Idea from sweeptracker.nyc, which
+  uses the same dataset; none of its code or numbers are used.
 - **Holidays:** DOT's suspension calendar file,
   `https://www.nyc.gov/html/dot/downloads/misc/<year>-alternate-side.ics`. 2026 ships in the app;
   the app downloads this year and next each time it opens. nyc.gov returns 403 to curl's default

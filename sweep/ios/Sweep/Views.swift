@@ -364,6 +364,8 @@ struct ParkedView: View {
                         }
                     }
 
+                    if let sw = spot.sweeper ?? store.data?.sweeper(for: spot) { SweeperBlock(sw: sw) }
+
                     Block("Reminders") {
                         if store.notificationsAllowed == false {
                             Text("Notifications are off for Sweep, so no reminders will arrive.")
@@ -452,6 +454,34 @@ struct Status {
         if h < 24 { let n = Int(h.rounded()); return n == 1 ? "1 hour" : "\(n) hours" }
         let d = Int(h / 24), r = Int(h.truncatingRemainder(dividingBy: 24).rounded())
         return (d == 1 ? "1 day" : "\(d) days") + (r > 0 ? ", \(r) hour\(r == 1 ? "" : "s")" : "")
+    }
+}
+
+/// What the Sanitation Department's GPS says about the broom on this block side.
+struct SweeperBlock: View {
+    let sw: Sweeper
+    var body: some View {
+        Block("The sweeper") {
+            VStack(alignment: .leading, spacing: 8) {
+                if sw.visited == 0 {
+                    Text("The city’s GPS records show no sweeper on this street during these hours on any of its \(sw.days) cleaning days, \(sw.spanText).")
+                        .font(Theme.body(17, 600)).foregroundStyle(Theme.orange)
+                } else {
+                    if let a = sw.arrivalText {
+                        Text("Usually comes \(a).").font(Theme.body(17, 600))
+                    }
+                    Text("It came on \(sw.visited) of \(sw.days) cleaning days, \(sw.spanText).")
+                        .font(Theme.body(17)).foregroundStyle(sw.oftenSkipped ? Theme.orange : Theme.fg)
+                }
+                if sw.oftenSkipped {
+                    Text("The sign still applies whether or not the sweeper comes, and tickets get written either way.")
+                        .font(Theme.body(15)).foregroundStyle(Theme.fg2)
+                }
+                Text("From the Sanitation Department’s sweeper GPS records. They mark the street, not the side, so any sweep during this side’s hours counts.")
+                    .font(Theme.body(14)).foregroundStyle(Theme.fg2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -566,6 +596,7 @@ struct AboutView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     para("Where the hours come from", "Every current street-cleaning sign (the ones with the broom) in NYC DOT’s Parking Regulation Locations and Signs data, \(store.data.map { $0.pulled.isEmpty ? "" : "pulled \(pretty($0.pulled))" } ?? ""). Sweep groups the signs by block and side of the street and uses the hours most of them show. It has \(store.data?.faces.count.formatted() ?? "about 56,000") block sides. About 2,100 more are in the city’s records without a location, so Sweep can’t match them.")
+                    para("When the sweeper really comes", "The Sanitation Department publishes when its street sweepers’ GPS passed each stretch of street (SweepNYC, on NYC Open Data). For each block side, Sweep counts the posted cleaning days \(store.data.map { $0.sweepsFrom.isEmpty ? "in recent months" : "from \(pretty($0.sweepsFrom)) to \(pretty($0.sweepsTo))" } ?? "in recent months") on which a sweeper passed during the posted hours (give or take half an hour), and the usual time it arrived. Holidays and days when the city’s data is thin are left out. The GPS marks the street, not the side, so a sweep during this side’s hours counts for this side. The city releases these records about a month late, so this is a pattern, not a live tracker.")
                     para("How it finds your side", "It takes your phone’s location and finds the nearest street-cleaning signs. Phones are often off by 5 to 10 meters, about the width of a street, so Sweep shows both sides of the nearest blocks and lets you pick. If a side has no broom sign in the records, it says so.")
                     para("Holidays", holidayText())
                     para("What it can’t know", "Snow and emergency suspensions, which the city announces through 311 and @NYCASP. Signs put up or changed after the data was pulled. Temporary no-parking signs for film shoots or construction. The posted sign is the rule.")
