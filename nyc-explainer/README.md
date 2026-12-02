@@ -1,6 +1,6 @@
 # New York City Explainer
 
-An experiment to see how [Chicago Explainer](https://chicagoexplainer.com/) (built by Matt Moog) translates to New York City. The idea and the format are theirs and all credit goes to the people who built that site; they had no part in this version and the two are not affiliated. Like the original, it lays out each issue's numbers, how the system works and the changes on the table. Here each change is filed under whoever holds the legal power to make it.
+An experiment to see how [Chicago Explainer](https://chicagoexplainer.com/) (built by Matt Moog) translates to New York City. The idea and the format are Moog's and all credit goes to Moog, who had no part in this version; the two sites are not affiliated. Like the original, it lays out each issue's numbers, how the system works and the changes on the table. Here each change is filed under whoever holds the legal power to make it.
 
 Live: https://joshgreenman1973.github.io/experiments/nyc-explainer/
 

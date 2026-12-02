@@ -131,14 +131,14 @@ def bar(depth, current=""):
         cur = ' aria-current="page"' if key == current else ""
         nav.append(f'<a href="{up}{href}"{cur}>{label}</a>')
     return (f'<header class="bar"><a class="home" href="{up or "./"}">{SITE}</a><nav>{"".join(nav)}</nav></header>\n'
-            f'<p class="xnote">This site is an experiment to see how <a href="{CHI}">Chicago Explainer</a> translates to New York City. '
-            f'All credit for the idea and the format goes to the people who built that site. <a href="{up}about/">More about this</a>.</p>\n')
+            f'<p class="xnote">This site is an experiment to see how Matt Moog’s <a href="{CHI}">Chicago Explainer</a> translates to New York City. '
+            f'All credit for the idea and the format goes to Moog, who built that site. <a href="{up}about/">More about this</a>.</p>\n')
 
 
 def foot(depth, facts_js):
     up = "../" * depth
     return f"""<footer class="foot">
-<p>This site is an experiment to see how <a href="https://chicagoexplainer.com/">Chicago Explainer</a>, Matt Moog’s nonpartisan guide to Chicago’s issues, translates to New York City. The idea and the format are theirs, and all credit goes to the people who built it. They had no part in this version and the two sites are not affiliated.</p>
+<p>This site is an experiment to see how <a href="https://chicagoexplainer.com/">Chicago Explainer</a>, Matt Moog’s nonpartisan guide to Chicago’s issues, translates to New York City. Moog built that site, and all credit for the idea and the format goes to Moog. Moog had no part in this version and the two sites are not affiliated.</p>
 <p>Updated {UPDATED}. Every figure links to its source; hover over one to see the line it rests on. Found an error? <a href="{REPO_ISSUES}">Report it</a>. <a href="{up}about/">How this was made</a>.</p>
 <p><button class="aic" aria-expanded="false">And please read this AI caution.</button></p>
 <div class="aic-text">The concept, the choice of issues and the editorial rules were set by the author, a human. Research drafts, data pulls and the code were done mostly by Anthropic’s Claude and Claude Code under that direction. Quality checks: every fact on the site carries a source link and a verbatim quote, and a script downloaded each source page and confirmed the quote appears there before the fact could be published; facts that failed were cut or re-sourced. Chart series were pulled from the publishers’ own tables or APIs, not typed from articles. AI can still make mistakes that survive checks like these, so if something looks wrong, please report it.</div>
@@ -340,11 +340,11 @@ def build_home(issues, pages, levers):
     cnt = Counter(lv["holder"] for lv in levers)
     needs_albany = sum(1 for lv in levers if "albany" in lever_holders(lv))
     city_alone = cnt["mayor"] + cnt["city_law"]
-    o = [head(SITE, "An experiment to see how Chicago Explainer translates to New York City: 13 issues, who can change them and what each side argues, with a source for every number.", 0), bar(0, "issues")]
+    o = [head(SITE, "An experiment to see how Matt Moog’s Chicago Explainer translates to New York City: 13 issues, who can change them and what each side argues, with a source for every number.", 0), bar(0, "issues")]
     o.append(f'<div class="strip"><span>{len(issues)} issues, {n} policy levers, {sum(len(p.used) for p in pages)} sourced facts</span><span>Updated {UPDATED}</span></div>\n')
     o.append(f'<div class="head"><h1>{SITE}</h1>'
              f'<p class="finding">Of the {n} ways to change the city laid out here, {city_alone} can be done by City Hall and the City Council on their own and {needs_albany} need Albany.</p>'
-             f'<p class="lede">This is an experiment. <a href="{CHI}">Chicago Explainer</a> lays out Chicago’s issues with the data, the case on each side and a source for every number, and this site tries the same format on {len(issues)} New York City issues. Each page gives the numbers, explains how the system works and lists the changes on the table, with who has the power to make each one, where it stands and what named people argue for and against it. Every figure links to its source.</p></div>\n')
+             f'<p class="lede">This is an experiment. <a href="{CHI}">Chicago Explainer</a>, built by Matt Moog, lays out Chicago’s issues with the data, the case on each side and a source for every number, and this site tries the same format on {len(issues)} New York City issues. Each page gives the numbers, explains how the system works and lists the changes on the table, with who has the power to make each one, where it stands and what named people argue for and against it. Every figure links to its source.</p></div>\n')
     # count bar
     segs = "".join(f'<a class="h-{h}" href="#board" data-holder="{h}" style="flex:{cnt[h]}" title="{E(name)}: {cnt[h]}">{cnt[h]}</a>' for h, name, _ in HOLDERS if cnt[h])
     keys = "".join(f'<button class="h-{h}" data-holder="{h}" title="{E(desc)}">{mark(h, "")}{name} ({cnt[h]})</button>' for h, name, desc in HOLDERS)
@@ -484,15 +484,15 @@ def build_sources(issues, pages):
 
 
 def build_about(issues, pages, n_checked, n_dropped):
-    o = [head(f"About: {SITE}", "An experiment to see how Chicago Explainer translates to New York City: credit, method and rules.", 1), bar(1, "about")]
+    o = [head(f"About: {SITE}", "An experiment to see how Matt Moog’s Chicago Explainer translates to New York City: credit, method and rules.", 1), bar(1, "about")]
     o.append(f'<div class="strip"><span><a href="../">{SITE}</a> / About</span><span>Updated {UPDATED}</span></div>')
-    o.append('<div class="head"><h1>About this site</h1><p class="finding">An experiment to see how Chicago Explainer translates to New York City.</p></div>')
+    o.append('<div class="head"><h1>About this site</h1><p class="finding">An experiment to see how Matt Moog’s Chicago Explainer translates to New York City.</p></div>')
     cited = sum(len(p.used) for p in pages)
     passed_line = (f"{n_checked} facts passed, and the pages cite {cited} of them."
                    + (f" {n_dropped} that could not be confirmed this way were left out." if n_dropped else ""))
     o.append(f'''<section class="sec">
 <h2>Credit</h2>
-<p>The idea and the format come from <a href="https://chicagoexplainer.com/">Chicago Explainer</a>, which Matt Moog built and launched in November 2026. That site takes Chicago’s issues one at a time, puts the data next to the case for and against each idea and cites everything. This site is an experiment to see whether the same approach works for New York City. All credit for the approach goes to the people who built Chicago Explainer. They had no part in this version, the two sites are not affiliated and any errors here are this site’s own.</p>
+<p>The idea and the format come from <a href="https://chicagoexplainer.com/">Chicago Explainer</a>, which Matt Moog built and launched in November 2026. That site takes Chicago’s issues one at a time, puts the data next to the case for and against each idea and cites everything. This site is an experiment to see whether the same approach works for New York City. All credit for the approach goes to Moog. Moog had no part in this version, the two sites are not affiliated and any errors here are this site’s own.</p>
 <h2 style="margin-top:28px">What changed in the translation</h2>
 <p>In New York City, the power to act on an issue often sits outside City Hall. Albany sets most taxes, rent law and the rules for schools. An appointed board sets rent increases for stabilized apartments. The Metropolitan Transportation Authority, a state body, runs the subway and buses. Federal judges oversee Rikers Island and the Housing Authority. So every policy idea on this site is filed under whoever holds the legal power to make it happen, and the front page puts all of them on one board. That placement is cited on each lever’s page.</p>
 <h2 style="margin-top:28px">How it was made</h2>
