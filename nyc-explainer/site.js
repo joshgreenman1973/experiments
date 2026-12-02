@@ -154,6 +154,42 @@
     });
   });
 
+  // ---- top bar: height for sticky offsets, and the phone menu
+  var top = document.querySelector('.top');
+  var mb = document.querySelector('.mbtn');
+  function setTop() {
+    if (top && !top.classList.contains('open')) document.documentElement.style.setProperty('--top-h', top.offsetHeight + 'px');
+  }
+  setTop();
+  window.addEventListener('resize', setTop);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(setTop);
+  function menu(on) {
+    top.classList.toggle('open', on);
+    mb.setAttribute('aria-expanded', on ? 'true' : 'false');
+    mb.textContent = on ? 'Close' : 'Issues and more';
+  }
+  if (top && mb) {
+    mb.addEventListener('click', function () { menu(!top.classList.contains('open')); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && top.classList.contains('open')) { menu(false); mb.focus(); } });
+    document.addEventListener('click', function (e) { if (top.classList.contains('open') && !top.contains(e.target)) menu(false); });
+    top.querySelectorAll('.inav a').forEach(function (a) { a.addEventListener('click', function () { menu(false); }); });
+  }
+
+  // ---- issue pages: mark where you are in the right-hand list
+  var rl = [].slice.call(document.querySelectorAll('.railin a'));
+  if (rl.length) {
+    var targets = rl.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+    var tick = false;
+    function spy() {
+      tick = false;
+      var line = (top ? top.offsetHeight : 0) + 60, cur = 0;
+      targets.forEach(function (t, i) { if (t && t.getBoundingClientRect().top <= line) cur = i; });
+      rl.forEach(function (a, i) { a.classList.toggle('on', i === cur); });
+    }
+    window.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(spy); } }, { passive: true });
+    spy();
+  }
+
   // ---- AI caution ----
   var cb = document.querySelector('.aic');
   if (cb) cb.addEventListener('click', function () {
