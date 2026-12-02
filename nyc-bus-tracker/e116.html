@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Beep Beep Beep &mdash; bus speeds on 116th Street</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Bus speeds on 116th Street in Harlem before and during the bus lane project the city declared finished on Dec. 2, 2026, from GPS positions of every bus in the MTA feed and the MTA's own segment speeds, with a check of the city's claims." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;0,9..40,800;0,9..40,900;1,9..40,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="findings.css?v=5" />
+  <link rel="stylesheet" href="route.css?v=2" />
+  <style>
+    .sw.east { border-color: var(--ours); }
+    .sw.west { border-color: var(--b-Q); }
+    .sw.mta { border-color: var(--mta); }
+    .cmp-table td.up { color: var(--ours); }
+    .cmp-table td.down { color: var(--rose); }
+    .cmp-table td small { display: block; font-weight: 500; color: var(--ink-3); font-size: 11.5px; }
+    .cmp-table tfoot td { font-weight: 700; color: var(--ink); }
+    .cmp-table tr.grp td { border-top: 1px solid var(--line, rgba(255,255,255,0.18)); }
+    .cmp-table td.why { font-size: 13px; color: var(--ink-2); max-width: 420px; }
+    .cmp-table td.verdict { font-weight: 700; white-space: nowrap; }
+    .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .scroll .cmp-table { min-width: 620px; }
+    .claims .claim { display: grid; grid-template-columns: 1.1fr 0.6fr 2fr; gap: 6px 18px; padding: 14px 0; border-top: 1px solid rgba(255,255,255,0.12); }
+    .claims .claim:first-child { border-top: 0; padding-top: 0; }
+    .claims .q { color: var(--ink); font-size: 14px; }
+    .claims .v { font-weight: 800; color: var(--ink); font-size: 14px; }
+    .claims .w { color: var(--ink-2); font-size: 13.5px; line-height: 1.5; }
+    .claims p { margin: 0; }
+    @media (max-width: 720px) { .claims .claim { grid-template-columns: 1fr; } }
+    .src { font-size: 12.5px; color: var(--ink-3); margin-top: 10px; }
+    .src a { color: var(--ink-2); }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <nav class="crumbs">
+      <a href="index.html">&larr; All Through the Town <span>live map</span></a>
+      <a href="findings.html">Round and Round <span>weekly charts</span></a>
+      <a href="flatbush.html">Up and Down <span>the new Flatbush lanes</span></a>
+      <a href="route.html?r=M116">Route by Route <span>the M116&rsquo;s history</span></a>
+    </nav>
+    <h1 class="title">Beep Beep <span>Beep</span></h1>
+    <p class="dek">Bus speeds on 116th Street in Harlem before and during the bus lane project the city declared finished on Dec. 2, 2026, and a check of what the city said about it.</p>
+    <p class="edition" id="edition"></p>
+  </header>
+
+  <section class="block learned">
+    <div class="side">
+      <h2>Where things stand</h2>
+      <p>Figures are for weekdays, 7 a.m. to 7 p.m. The lanes were declared finished on Dec. 2, so this is the corridor just before they took full effect, set against the summer before construction began on Aug. 31.</p>
+    </div>
+    <ul class="learned-list" id="learned"></ul>
+  </section>
+
+  <section class="block">
+    <div class="side">
+      <h2>Week by week</h2>
+      <p>M116 speed on 116th Street from GPS positions of buses in the MTA feed. Speeds include time at stops and lights. Each of the 12 hours from 7 a.m. to 7 p.m. counts equally.</p>
+      <p class="legend">
+        <span><i class="sw east"></i><b>Eastbound, toward Pleasant Avenue</b></span>
+        <span><i class="sw west"></i><b>Westbound, toward Manhattan Avenue</b></span>
+      </p>
+      <p class="note">The shaded area is construction, from Aug. 31 to Dec. 1. Each point is one week, Monday to Friday, leaving out holidays and days when public schools were closed; weeks with fewer than three usable weekdays are left off. The tracker&rsquo;s archive caught too few hours of most days before July to plot. Eastbound buses leave 116th at First Avenue, so the eastbound line on East 116th ends there.</p>
+    </div>
+    <div class="main">
+      <div class="chart-head"><label class="zero"><input type="checkbox" data-zero="weekly" /> Start y-axes at zero</label></div>
+      <div class="chart" id="chart-east" data-h="260"></div>
+      <div class="chart" id="chart-west" data-h="260"></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="side">
+      <h2>Against a year earlier</h2>
+      <p id="mta-copy"></p>
+      <p class="legend">
+        <span><i class="sw east"></i><b>Eastbound</b></span>
+        <span><i class="sw west"></i><b>Westbound</b></span>
+      </p>
+      <p class="note" id="mta-note"></p>
+    </div>
+    <div class="main">
+      <div class="chart-head"><label class="zero"><input type="checkbox" data-zero="mta" /> Start y-axes at zero</label></div>
+      <div class="chart" id="chart-mta-east" data-h="230"></div>
+      <div class="chart" id="chart-mta-west" data-h="230"></div>
+      <div class="scroll"><table class="cmp-table" id="yoy-table"></table></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="side">
+      <h2>Stretch by stretch</h2>
+      <p>The M116&rsquo;s run along 116th Street from Manhattan Avenue to Pleasant Avenue, cut at the main avenues. &ldquo;Change&rdquo; compares the latest four weeks with the summer before construction.</p>
+      <p class="note">The range under each change is a 90% interval from resampling the days in each period; a range that crosses zero is within day-to-day noise. Summer traffic is lighter than fall traffic. Over the same weeks, the median speed of the other <span id="ctrl-n"></span> Manhattan local and Select Bus routes in the tracker changed by <span id="ctrl-med"></span>.</p>
+    </div>
+    <div class="main scroll">
+      <table class="cmp-table" id="stretch-table"></table>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="side">
+      <h2>Hour by hour</h2>
+      <p>M116 speed on East 116th Street, Fifth Avenue to the end of the run, by hour of the day: the summer before construction against the latest four weeks.</p>
+      <p class="legend">
+        <span><i class="sw east"></i><b>Latest four weeks</b></span>
+        <span><i class="sw base"></i><b>Summer, before construction</b></span>
+      </p>
+      <p class="note" id="hour-note"></p>
+    </div>
+    <div class="main">
+      <div class="chart" id="chart-hour-e" data-h="220"></div>
+      <div class="chart" id="chart-hour-w" data-h="220"></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="side">
+      <h2>Checking the announcement</h2>
+      <p>What the mayor&rsquo;s office said on Dec. 2, 2026, and what the tracker and the MTA&rsquo;s own figures show.</p>
+    </div>
+    <div class="main">
+      <div class="claims" id="claims"></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="side">
+      <h2>The 10 routes</h2>
+      <p id="routes-copy"></p>
+      <p class="note" id="routes-note"></p>
+    </div>
+    <div class="main scroll">
+      <table class="cmp-table" id="routes-table"></table>
+      <p class="src" id="rider-claims"></p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <details class="method">
+      <summary>How these numbers are made</summary>
+      <div class="method-body" id="method"></div>
+    </details>
+    <div class="caution-wrap">
+      <button class="ai-caution-btn" id="ai-caution-btn" type="button">AI caution</button>
+      <div class="ai-caution-pop" id="ai-caution-pop" hidden>
+        <p>The concept, the choice of data and the layout of this page came from its author, a human. The code was written mainly by Anthropic&rsquo;s Claude, under close direction. The tracker&rsquo;s speeds on 116th Street were checked against the MTA&rsquo;s own segment speeds. Speeds are estimates made from GPS positions, not official MTA numbers, and AI-built pipelines can still go wrong. Please flag anything that looks off.</p>
+      </div>
+    </div>
+  </footer>
+
+</div>
+
+<div class="tip" id="tip" hidden></div>
+<script src="charts.js?v=2"></script>
+<script src="e116.js?v=1"></script>
+</body>
+</html>
