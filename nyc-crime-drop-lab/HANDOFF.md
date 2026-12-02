@@ -2,7 +2,7 @@
 
 This is the working record: what was done to the original to-do list, every new result with the script behind it, and what is still open. The reader-facing description of sources, method and limits is `METHODOLOGY.md`. The original handoff written in claude.ai (design, data, estimators, first results) is not in this folder; a copy is at `~/Desktop/nyc_crime_drop_handoff.md` and in the history of branch `claude/nyc-crime-drop-handoff-10a06f`.
 
-Live page: https://joshgreenman1973.github.io/experiments/nyc-crime-drop-lab/ (public since December 2, 2026, marked as an experiment). An earlier private claude.ai artifact, https://claude.ai/artifact/44158dLjPhreUS3H6EsvXt, still holds version 3 in the old design.
+Live page: https://joshgreenman1973.github.io/experiments/nyc-crime-drop-lab/ (public since December 2, 2026, marked as an experiment). The private claude.ai artifact, https://claude.ai/artifact/44158dLjPhreUS3H6EsvXt, carries the same page; `analysis/build_artifact.py` writes its self-contained copy (stylesheet inline, data links pointed at the live page).
 
 ## Public page (version 4, December 2, 2026)
 
@@ -14,6 +14,15 @@ Live page: https://joshgreenman1973.github.io/experiments/nyc-crime-drop-lab/ (p
 - The Chicago data note now cites the break in the data itself (violent crime rate 877 per 100,000 in 1982, 2,011 in 1984, homicide flat) in place of an unsourced description.
 - Removed from the folder: `page_v2.html`, `page_template.html` and `analysis/build_page_v2.py` (the claude.ai artifact build chain).
 - Gallery: `project-overrides.json` gives the project a description, the "Crime & safety" section and polish "alpha".
+
+## Page version 5 (December 2, 2026)
+
+- Explanations on hover, keyboard focus or tap: 45 definitions in one `GLOSS` table in `site_template.html`, attached to terms in the prose (dotted underline), every control, every row of the readout, the cells and headers of the main-estimates table, the readings in the robustness table and the three numbered events on the gap chart. A line under the estimator buttons always states what the selected estimator does.
+- Chart readouts: each chart shows its values at the pointer. The gap chart names the nearest other city and counts how many cities were further below their twins that year. A click on a dot in the specification chart loads that specification in the explorer.
+- Motion, all switched off under the reduced-motion setting: charts are revealed left to right when first seen, lines move to their new positions when a setting changes, the other cities' lines fade in as their fits finish, and the weight bars resize.
+- The first chart tints the area between New York City and its twin and labels the final-year gap.
+- Cities left out of the twin are listed under the weights and in the controls, each with a "Put back" button, plus "Put all back" when there are several.
+- The jump bar stays at the top on wide screens and marks the current section.
 
 ## To-do list status
 
