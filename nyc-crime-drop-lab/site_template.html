@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New York City crime drop lab (experiment)</title>
+<meta name="description" content="Experiment. How far New York City's homicide, robbery and violent crime rates fell below those of comparable big cities after 1990, estimated with synthetic control methods that can be refitted in the browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../house-style/house.css?v=5">
+<style>
+  /* New York City is vermilion and its synthetic twin is cyan in every chart on the page. */
+  :root{--accent:var(--vermilion);--ny:var(--vermilion);--twin:var(--cyan)}
+  *{min-width:0}
+  html{scroll-padding-top:16px}
+  body{overflow-x:clip}
+  p{margin:0 0 12px;max-width:68ch}
+  .small{font-size:var(--t-small);color:var(--fg2);line-height:1.5}
+  .small a{color:var(--fg2)}
+  .small a:hover{color:var(--fg)}
+  .expband{--band:#ffd23f;padding:12px clamp(16px,4vw,48px);font-size:15px;line-height:1.45}
+  .expband b{font-weight:700}
+  .expband a{color:var(--fg)}
+  .finding{max-width:46ch}
+  .finding a,.lede a{color:inherit}
+  nav.jump{display:flex;flex-wrap:wrap;gap:4px 20px;padding:20px clamp(16px,4vw,48px) 0;font-size:var(--t-small)}
+  nav.jump a{color:var(--fg2)}
+  nav.jump a:hover{color:var(--fg)}
+  .sec{border-top:1px solid var(--line2)}
+  .sec h2{margin-bottom:12px}
+  .sec h3{font-size:1.05rem;margin:20px 0 6px}
+  .lab{display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"a b" "c b";gap:6px 44px;
+    padding:26px clamp(16px,4vw,48px) 30px;align-items:start}
+  .lab>.a{grid-area:a}.lab>.b{grid-area:b}.lab>.c{grid-area:c}
+  @media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "b" "c"}}
+  .chart{position:relative;height:300px}
+  .chart.tall{height:330px}
+  .chart>svg{position:absolute;inset:0;width:100%;height:100%}
+  svg text{font-family:var(--sans);fill:var(--fg2);font-size:12.5px;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+  .figcap b{font-size:15px}
+  .key i.ln{height:3px;width:18px}
+  .key i.dash{height:0;width:18px;border-top:2px dashed var(--fg)}
+  .answer{font-size:var(--t-find);line-height:1.3;margin:16px 0 10px;max-width:44ch;text-wrap:pretty}
+  .answer b{font-weight:700}
+  table.h td{vertical-align:top}
+  table.readout{max-width:640px;margin:0 0 26px}
+  table.readout td.n{white-space:nowrap;font-weight:600}
+  .ctl{border-left:1px solid var(--line);padding-left:24px}
+  @media(max-width:900px){.ctl{border-left:0;padding:8px 0 14px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);margin:8px 0 18px}}
+  .ctl .lbl{display:block;font-size:var(--t-small);font-weight:600;color:var(--fg2);margin:16px 0 6px}
+  .ctl .lbl:first-child{margin-top:0}
+  .seg{display:flex;flex-wrap:wrap;gap:6px}
+  .seg .chip{text-align:left}
+  .ctl select{width:100%}
+  input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0;display:block}
+  input[type=number]{width:100%;font-family:var(--sans);font-size:15px;font-weight:500;padding:10px 11px;border:1px solid var(--line);background:var(--bg2);color:var(--fg);border-radius:0}
+  input[type=number]:focus{border-color:var(--fg);outline:none}
+  .rv{float:right;color:var(--fg);font-variant-numeric:tabular-nums}
+  .chk{display:flex;gap:8px;align-items:center;font-size:15px;margin:10px 0 0;color:var(--fg)}
+  .chk input{width:18px;height:18px;accent-color:var(--accent);flex:none;margin:0}
+  details summary{cursor:pointer;font-size:var(--t-small);color:var(--fg2);font-weight:600;margin-top:16px}
+  .cities{max-height:240px;overflow:auto;columns:2;column-gap:10px;font-size:var(--t-small);margin-top:8px}
+  .cities label{display:flex;gap:6px;align-items:center;margin:3px 0;break-inside:avoid}
+  .cities input{accent-color:var(--accent)}
+  .excl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .excl:empty{display:none}
+  .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+  .prog{height:3px;background:var(--line2);margin:0 0 4px}
+  .prog i{display:block;height:100%;width:0;background:var(--twin);transition:width .2s}
+  @media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+  .donors{list-style:none;margin:8px 0 0;padding:0;font-size:15px;max-width:640px}
+  .donors li{display:grid;grid-template-columns:minmax(0,1fr) 3.2em 32px;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line2)}
+  .donors .bar{display:block;height:5px;background:var(--twin);margin-top:3px}
+  .donors .pc{text-align:right;font-variant-numeric:tabular-nums}
+  .donors button{height:28px;width:32px;background:none;border:1px solid var(--line);color:var(--fg2);cursor:pointer;font:inherit;border-radius:0}
+  .donors button:hover{color:var(--fg);border-color:var(--fg)}
+  .scroll{overflow-x:auto}
+  table.wide{min-width:760px}
+  table.wide td:first-child{font-weight:600;width:20%}
+  table.est td,table.est th{white-space:nowrap}
+  table.est td span{color:var(--fg2);font-size:var(--t-small)}
+  table.est.fit td:first-child,table.est.fit th{white-space:normal}
+  .state{white-space:nowrap}
+  .state i{display:inline-block;width:10px;height:10px;margin-right:7px}
+  .s-ok i{background:var(--mint)}.s-lim i{background:var(--sun)}.s-open i{background:var(--fg2)}
+  .frow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end;margin-bottom:10px;max-width:640px}
+  .frow label{font-size:var(--t-small);color:var(--fg2);display:block;margin-bottom:4px;font-weight:600}
+  .frow input[type=text]{width:100%;flex:none}
+  .arow{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 4.6em;gap:12px;align-items:center;font-size:15px;margin:10px 0}
+  .arow .track{height:14px;background:var(--bg2);position:relative;display:block}
+  .arow .fill{position:absolute;left:0;top:0;bottom:0}
+  .arow .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+  .qa{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30em),1fr));gap:0 44px}
+  .qa>div{border-top:1px solid var(--line2);padding:14px 0 6px}
+  .qa h3{margin:0 0 6px}
+  .qa p{font-size:16px}
+  .foot p{max-width:80ch}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+<div class="g-ink expband" role="note">
+  <b>Experiment.</b> This is an exploratory statistical analysis. It has not been peer reviewed or edited, and its estimates could change as the data and the method are checked further. The <a href="#method">method, data and code</a> are published on this page.
+</div>
+
+<div class="strip">
+  <span>Police counts from the FBI’s Uniform Crime Reports, <a href="https://github.com/themarshallproject/city-crime">compiled by The Marshall Project</a>. Death certificates from the <a href="https://www.nber.org/research/data/mortality-data-vital-statistics-nchs-multiple-cause-death-data">National Center for Health Statistics</a>.</span>
+  <span>Crime data for 1975 to 2005. Page built Dec. 2, 2026.</span>
+</div>
+
+<header class="head">
+  <h1>New York City crime drop lab</h1>
+  <p class="finding">From 1991 to 2001, New York City’s homicide, robbery and violent crime rates averaged <a href="#main">37% to 49% below</a> a weighted blend of other big cities that had tracked its crime rates from 1975 to 1990.</p>
+  <p class="lede">The comparison covers <a href="https://github.com/themarshallproject/city-crime">54 cities that had 250,000 or more residents in 1990</a> and uses the crimes their police departments reported to the FBI. For each crime, the page builds a synthetic New York City, called the twin below: a blend of the other 53 cities, weighted so that its crime rate follows New York City’s as closely as possible before a chosen start year. After that year, the gap between the city and its twin measures how far New York City departed from its peers. The gap bundles everything particular to New York City in those years, and this method cannot divide it among causes.</p>
+  <p class="lede">With the comparison starting in 1994, the average gap from 1994 to 2001 is <a href="#main">30% to 43%</a>. Run through the same test, New York City ranks <a href="#main">1st to 4th of the 54 cities</a> on all 18 main estimates. The 95% intervals are wide, and <a href="#main">10 of the 18 reach zero</a>. Every setting can be changed, and the model is refitted in the browser.</p>
+</header>
+
+<nav class="jump" aria-label="Sections">
+  <a href="#explore">Explorer</a><a href="#main">Main estimates</a><a href="#spec">All 540 specifications</a><a href="#deaths">Death certificates</a><a href="#account">Police headcount</a><a href="#scrutiny">Objections</a><a href="#checks">Robustness checks</a><a href="#method">Method and data</a>
+</nav>
+
+<section class="lab" id="explore" aria-label="Explorer">
+  <div class="a">
+    <div class="figcap"><b id="t1">Homicide rate: New York City and its synthetic twin</b><span><span class="key"><i class="ln" style="background:var(--ny)"></i>New York City</span><span class="key"><i class="ln" style="background:var(--twin)"></i>Synthetic twin</span></span></div>
+    <div class="chart" id="f1"><svg role="img" aria-labelledby="t1"></svg></div>
+    <p class="small" id="cap1" style="margin:6px 0 0"></p>
+    <label class="chk small"><input type="checkbox" id="c-zero"> Start the y-axis at zero (linear scale)</label>
+    <p class="answer" id="answer">&nbsp;</p>
+    <p class="caution" id="warn" hidden></p>
+  </div>
+
+  <div class="b ctl" id="controls">
+    <span class="lbl">Crime measured</span>
+    <div class="seg" id="c-o"><button class="chip" data-v="hom">Homicide</button><button class="chip" data-v="rob">Robbery</button><button class="chip" data-v="vio">All violent crime</button><button class="chip" data-v="cdc">Homicide, death certificates</button></div>
+    <p class="small" id="cdcnote" style="margin:8px 0 0" hidden>Homicides from death certificates, by city of residence, are available for 1979 to 2001. <a href="#deaths">How they were counted</a>.</p>
+    <span class="lbl">Estimator</span>
+    <div class="seg" id="c-m"><button class="chip" data-v="scm">Synthetic control</button><button class="chip" data-v="dscm">Demeaned synthetic control</button><button class="chip" data-v="sdid">Synthetic difference-in-differences</button></div>
+    <label class="lbl" for="c-t0">Comparison starts <span class="rv" id="v-t0"></span></label>
+    <input type="range" id="c-t0" min="1980" max="2000" step="1">
+    <label class="lbl" for="c-ys">Fit the twin from <span class="rv" id="v-ys"></span></label>
+    <input type="range" id="c-ys" min="1975" max="1988" step="1">
+    <label class="lbl" for="c-ye">Follow through <span class="rv" id="v-ye"></span></label>
+    <input type="range" id="c-ye" min="1985" max="2005" step="1">
+    <label class="lbl" for="c-pool">Cities allowed in the twin</label>
+    <select id="c-pool">
+      <option value="all">All cities above the size cutoff</option>
+      <option value="abortion">Cities in California, Washington and Hawaii, which legalized abortion early</option>
+      <option value="crack">Cities where crack had arrived by 1986</option>
+      <option value="big">Cities of more than 700,000 people</option>
+      <option value="nemw">Older cities of the Northeast and Midwest</option>
+    </select>
+    <label class="lbl" for="c-min">Minimum population in 1990</label>
+    <select id="c-min"><option value="100000">100,000</option><option value="250000">250,000</option><option value="500000">500,000</option></select>
+    <label class="chk"><input type="checkbox" id="c-log"> Compare in logs (percent changes)</label>
+    <label class="chk"><input type="checkbox" id="c-pi"> Smooth 1991 to 1999 populations to the 2000 census</label>
+    <details id="d-ex"><summary>Leave out individual cities</summary><div class="cities" id="citylist"></div></details>
+    <div class="excl" id="excl"></div>
+    <div class="acts"><button class="chip" id="b-reset">Reset to the main settings</button><button class="chip" id="b-loo">Leave out each twin city in turn</button><button class="chip" id="b-nys">Leave out Buffalo and Newark</button></div>
+    <p class="small" id="loo" style="margin:10px 0 0"></p>
+  </div>
+
+  <div class="c">
+    <table class="h readout" id="readout"></table>
+
+    <div class="figcap"><b id="t2">Gap between New York City and its twin</b><span><span class="key"><i class="ln" style="background:var(--ny)"></i>New York City</span><span class="key"><i class="ln" style="background:var(--fg2)"></i>Other cities</span></span></div>
+    <div class="prog" aria-hidden="true"><i id="prog"></i></div>
+    <div class="chart tall" id="f2"><svg role="img" aria-labelledby="t2"></svg></div>
+    <p class="small" style="margin:6px 0 26px">Percent above or below each city’s own twin. Dotted lines: <b>1</b>, New York State’s <a href="https://www.city-journal.org/article/nypd-commissioner-jessica-tisch-new-york-city-mayor">Safe Streets, Safe City law</a> funds police hiring (1991). <b>2</b>, Rudolph Giuliani is elected mayor (November 1993). <b>3</b>, William Bratton becomes police commissioner, <a href="https://bja.ojp.gov/sites/g/files/xyckuh186/files/Publications/PERF-Compstat.pdf">CompStat begins</a> and Congress creates <a href="https://cops.usdoj.gov/aboutcops">federal police hiring grants</a> (1994).</p>
+
+    <h3 style="margin-top:0">Cities in the twin</h3>
+    <p class="small" style="margin:0">Weights add up to 100%. The × button leaves a city out and refits the model.</p>
+    <ul class="donors" id="donors"></ul>
+  </div>
+</section>
+
+<section class="sec" id="main">
+  <h2>Main estimates</h2>
+  <p>Each cell gives New York City’s average gap after the start year, its rank among the 54 cities when each is run through the same test, and the 95% permutation interval. The settings are cities of 250,000 or more, 1975 to 2001, log rates and smoothed populations. The figures come from <a href="analysis/results/main_results.json">the main results file</a>, produced by <a href="https://github.com/joshgreenman1973/experiments/blob/main/nyc-crime-drop-lab/analysis/run_main.py">run_main.py</a>; the explorer above reproduces each one live.</p>
+  <div class="scroll">__MAINTABLE__</div>
+  <p class="small" style="margin-top:12px">Eight of the 18 intervals exclude zero, including all three for violent crime from 1991. With 58 cities of 100,000 or more, the estimates move by 0 to 5 percentage points and New York City ranks 1st to 4th of 58.</p>
+</section>
+
+<section class="sec" id="spec">
+  <div class="split">
+    <div>
+      <h2>All 540 specifications</h2>
+      <p>One chart can be the product of convenient choices. This one plots every combination of five choices: 3 crimes, 3 estimators, 6 start years (1990 to 1995), 2 fit windows (from 1975 or from 1980) and 5 sets of comparison cities. All 540 are followed through 2001 with cities of 250,000 or more, log rates and smoothed populations. Each dot is one estimate of New York City’s average gap after the start year, sorted from the largest gap to the smallest. The estimates share data and overlap heavily, so they are not 540 independent tests.</p>
+      <p class="small" id="specnote"></p>
+      <div class="seg" id="c-so"><button class="chip" data-v="all">All</button><button class="chip" data-v="hom">Homicide</button><button class="chip" data-v="rob">Robbery</button><button class="chip" data-v="vio">Violent crime</button></div>
+    </div>
+    <div>
+      <div class="figcap"><b id="t3">New York City’s average gap in each specification</b><span><span class="key"><i style="background:var(--sun)"></i>Homicide</span><span class="key"><i style="background:var(--lilac)"></i>Robbery</span><span class="key"><i style="background:var(--mint)"></i>Violent crime</span></span></div>
+      <div class="chart" id="f3"><svg role="img" aria-labelledby="t3"></svg></div>
+      <p class="small" style="margin-top:6px">Hollow dots: the twin’s fit error before the start year is above 10%, which makes the estimate weak. Ringed dot: the explorer’s current setting, when it is one of the 540. Data: <a href="data/spec_curve.json">spec_curve.json</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="deaths">
+  <div class="split">
+    <div>
+      <h2>Homicide in death certificates</h2>
+      <p>The other homicide figures on this page come from police departments’ reports to the FBI. Death certificates are a separate record. Doctors and medical examiners fill them out, and each one lists an underlying cause of death and the dead person’s city of residence. This section counts homicides by city from the <a href="https://data.nber.org/mortality/">federal mortality files for 1979 to 2001</a>, which the National Center for Health Statistics compiles and the National Bureau of Economic Research posts. Homicide means codes E960 to E969 in the ninth revision of the International Classification of Diseases through 1998, and codes X85 to Y09 and Y87.1 in the tenth revision from 1999. Deaths in the Sept. 11, 2001, attacks carry <a href="https://www.cdc.gov/nchs/icd/terrorism_code.htm">separate terrorism codes</a> and are left out.</p>
+      <p>For New York City the two records agree closely. Death certificates record <a href="data/cdc/city_homicides_1979_2001.csv">2,167 homicides of city residents in 1990</a>; the police <a href="data/ucr_crime_1975_2015.csv">reported 2,245</a>. In 1998 the counts were <a href="data/cdc/city_homicides_1979_2001.csv">655</a> and <a href="data/ucr_crime_1975_2015.csv">633</a>. From 1979 to 2001 the two series rise and fall together, with a <a href="#calc">correlation of 0.999</a>. From 1990 to 1998 the death-certificate count fell <a href="#calc">70%</a> and the police count fell <a href="#calc">72%</a>.</p>
+      <p>Refitted on death-certificate homicide rates, the three estimators put New York City 1st or 2nd of 51 cities, with average gaps of 38% to 46%. On police counts for the same cities and years, the gaps are 37% to 49%. Choosing “Homicide, death certificates” in the explorer refits this panel live.</p>
+      <p class="small">The federal files renumbered their city codes twice in this period, so each city was located by its county and its size rank within the county, then checked year by year against its count of deaths from all causes (<a href="https://github.com/joshgreenman1973/experiments/blob/main/nyc-crime-drop-lab/analysis/cdc_cities.py">cdc_cities.py</a>). Four cities were dropped. Columbus’s death records hold 43% as many homicides as its police reports, which indicates a coding problem. The Las Vegas police department covers much of surrounding Clark County, so city residents are the wrong comparison. Arlington, Texas, has 38% more homicides on death certificates than in police reports, and Salt Lake City’s coding of residents breaks in 1993. Aurora, Colo., and Mesa, Ariz., are not identified as cities in the 1979 to 1981 files; those years are filled from 1982. The population figures are the ones the police-data panel uses.</p>
+    </div>
+    <div>
+      <div class="figcap"><b id="t4">Homicides in New York City each year, 1979 to 2001</b><span><span class="key"><i class="ln" style="background:var(--ny)"></i>Police reports</span><span class="key"><i class="dash"></i>Death certificates</span></span></div>
+      <div class="chart" id="f4"><svg role="img" aria-labelledby="t4"></svg></div>
+      <h3>New York City’s average homicide gap after the start year, 1979 to 2001</h3>
+      <div class="scroll">__CDCTABLE__</div>
+      <p class="small" style="margin-top:10px">Cities of 250,000 or more; rank among 51 cities in parentheses. The fit window starts in 1979 because these death-record files begin then, so the police-count figures differ slightly from the main estimates, which start in 1975. Source: <a href="analysis/results/cdc_results.json">cdc_results.json</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="account">
+  <div class="split">
+    <div>
+      <h2>Police headcount and the gap</h2>
+      <p>This section is arithmetic on the explorer’s current gap. A cause’s share of the gap is its elasticity (the percent change in crime for each 1% change in the cause) multiplied by how much more the cause changed in New York City than in the comparison cities. Both inputs are assumptions and both can be edited.</p>
+      <p>New York City’s three police departments, merged in 1995, had <a href="https://www.vitalcitynyc.org/articles/what-new-yorkers-should-know-about-nypd-staffing">32,451 sworn officers in 1990 and 40,280 in fiscal year 2000</a>. Per 100,000 residents that is 443 and 503, a rise of <a href="#calc">13.5%</a>. The Bureau of Justice Statistics <a href="https://bjs.ojp.gov/content/pub/ascii/pdlc00.txt">reports</a> that the 62 departments serving cities of 250,000 or more grew from 130,242 sworn officers in 1990 to 152,858 in 2000, while the population they served grew from 45 million to 49.4 million. Those totals include New York City, and the bureau’s 1990 figures combine the transit and housing police with the New York Police Department. With New York City taken out, the other cities’ officers per resident grew <a href="#calc">about 4.8%</a>. The default elasticity of −0.5 is <a href="https://www.nber.org/papers/w18815">Chalfin and McCrary’s estimate</a> for crime weighted by its social cost. For murder, <a href="https://doi.org/10.1016/j.jpubeco.2006.05.014">Evans and Owens</a> estimate −0.84, with a wide interval of plus or minus 0.94.</p>
+      <div class="frow"><div><label for="p-ny">New York City police per resident, change in %</label><input type="number" id="p-ny" step="0.5" value="13.5"></div><div><label for="p-cmp">Comparison cities, change in %</label><input type="number" id="p-cmp" step="0.5" value="4.8"></div><div><label for="p-el">Elasticity</label><input type="number" id="p-el" step="0.05" value="-0.5"></div></div>
+      <div class="seg" id="elp" style="margin:4px 0 0"><button class="chip" data-v="-0.5">−0.5, crime weighted by cost</button><button class="chip" data-v="-0.84">−0.84, murder</button><button class="chip" data-v="-1.5">−1.5, a high value</button></div>
+      <p class="small" style="margin:20px 0 8px">Other causes can be added here: the extra change in New York City relative to the comparison cities, and an elasticity. They start blank because no New York City figures were found for them.</p>
+      <div id="custom"></div>
+    </div>
+    <div>
+      <h3 style="margin-top:0" id="acc-h">&nbsp;</h3>
+      <div id="acc"></div>
+      <p class="small" id="acc-note"></p>
+      <p class="small">Elasticities estimated from year-to-year changes may not carry over to a change that took a decade. Adding up log effects assumes the causes do not interact. The part not accounted for covers everything particular to New York City that was not entered, along with estimation error.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="scrutiny">
+  <h2>Objections and responses</h2>
+  <div class="qa">
+    <div><h3>There is no single treatment date</h3><p>Nothing switched on in one year. The gap measures how far New York City departed from a weighted set of cities that tracked it closely before the chosen start year, and it bundles everything particular to New York City in the years that follow. Moving the start year in the explorer locates the beginning of the divergence.</p></div>
+
+    <div><h3>The comparison cities changed too</h3><p>The comparison cities received <a href="https://cops.usdoj.gov/aboutcops">federal police hiring grants</a>, changed their own policing and lived through the same national shifts in drug markets and the economy. The gap is New York City measured against cities that were also changing. Anything that hit every city alike cancels out. A national explanation can account for the gap only if it hit New York City harder, which the menu of comparison cities can test.</p></div>
+
+    <div><h3>New York City’s robbery rate was near the top of the range</h3><p>In no year from 1975 to 1990 was New York City above or below every comparison city on any of the three measures. In 1990 its robbery rate ranked 4th of 54. The demeaned synthetic control and synthetic difference-in-differences estimators also allow a constant difference in level, so they do not need New York City to sit inside the other cities’ range. The three estimators give similar results.</p></div>
+
+    <div><h3>A twin built from 53 cities and 16 years may be overfitted</h3><p>A blend of 53 cities could match 16 years of history by chance. One test runs the comparison before the 1990s: start it in 1986 or 1988 and follow it through 1990. New York City then ranks between 23rd and 36th of 54 cities, an ordinary result. It becomes extreme only after 1990. A related weakness remains. Synthetic control weights are not unique, and nearly identical fits can move the homicide estimate by a couple of percentage points. The penalty in synthetic difference-in-differences spreads the weight over more cities and removes most of that sensitivity.</p></div>
+
+    <div><h3>The size of the gap is uncertain</h3><p>With one treated city there is no conventional standard error. By rank, New York City is 1st to 4th of 54 cities on every main estimate, a one-sided p-value of about 0.02 to 0.07. The <a href="#main">95% permutation intervals</a> are wide. Under synthetic difference-in-differences from 1991 they run from −65% to +3% for homicide, −62% to −4% for robbery and −57% to −7% for violent crime. Eight of the 18 main intervals exclude zero. Other big cities also swing by 30% or more over a decade, and that city-level noise sets the width. Restricting the placebo cities to those over 500,000 people barely changes it. <a href="https://doi.org/10.1080/01621459.2021.1920957">Conformal inference</a> was also tried; with 27 yearly observations it could not rule out any effect from −73% to +49%.</p></div>
+
+    <div><h3>Six tests raise the odds of a fluke</h3><p>Three crimes at two start years make six tests. <a href="https://www.jstor.org/stable/4615733">Holm’s correction</a> cannot help: with 54 cities the smallest possible permutation p-value is 1/54, so after adjusting for six tests no p-value can fall below 0.11. A joint test uses the placebo cities. For each city, take its worst rank across the six tests, then count the cities whose worst rank is at least as good as New York City’s. New York City ranks in the top four on all six tests, and in the top two under synthetic difference-in-differences. No other city’s worst rank is better than 8th. That gives <a href="analysis/results/joint_test.json">p = 1/54, about 0.02</a>, under each estimator, and the test allows for the six results being correlated.</p></div>
+
+    <div><h3>The specification could have been chosen to flatter New York City</h3><p>The <a href="#spec">specification chart</a> runs all 540 combinations of crime, estimator, start year, fit window and comparison cities. New York City is below its twin in every one, and the estimates closest to zero come from the twins that fit worst before the start year. The 540 overlap heavily and are not independent tests.</p></div>
+
+    <div><h3>New York City peaked in 1990, so the drop may be regression to the mean</h3><p><a href="https://chicagounbound.uchicago.edu/uclrev/vol73/iss1/14">Harcourt and Ludwig</a> raised this objection against earlier studies of broken-windows policing. Here the twin is fitted to the whole run-up, including the surge of the late 1980s, so cities with similar spikes carry weight and their own declines are built into the comparison. If recovery from a peak explained New York City’s drop, the twin would have fallen as fast. It fell less.</p></div>
+
+    <div><h3>Police-reported crime can be manipulated</h3><p>The figures are police departments’ own reports to the FBI. The New York Police Department has faced allegations, examined in <a href="https://www.nyc.gov/assets/nypd/downloads/pdf/public_information/crime_reporting_review_committee_final_report_2013.pdf">a 2013 review the department commissioned</a>, that officers downgraded crimes once CompStat raised the stakes. Downgrading would exaggerate the robbery and violent crime gaps after 1994, and these data cannot test for it. Homicide can be checked against a separate record. Rebuilt from <a href="#deaths">federal death certificates</a> for 1979 to 2001, New York City’s homicide gap is within 4 percentage points of the police-data estimate, and the city still ranks 1st or 2nd of 51. <a href="https://www.law.nyu.edu/sites/default/files/siwp/WP9Zimring.pdf">Zimring</a> checked the declines in robbery and theft against independent sources, including insurance claims, and found them real.</p></div>
+
+    <div><h3>Population estimates in the 1990s ran low</h3><p>The FBI’s population figures for 1991 to 1999 were estimates carried forward from the 1990 census, and they ran low for cities that grew faster than expected. For New York City the <a href="data/ucr_crime_1975_2015.csv">1999 estimate was 7.43 million and the 2000 census count was 8.01 million</a>. A population that is too low makes a crime rate too high. The smoothing option replaces the 1991 to 1999 populations with a straight line between the 1990 and 2000 counts. Switching it off barely moves New York City’s results.</p></div>
+
+    <div><h3>The divergence may have started before 1994</h3><p>With the comparison starting in 1991, New York City’s 1993 gap <a href="analysis/results/main_results.json">ranks 4th or 5th of 54 cities for robbery and 4th to 8th for violent crime</a>, depending on the estimator. That is suggestive. Homicide’s 1993 gap ranks 5th to 14th of 54, within ordinary noise, and 8th to 14th of 51 on death-certificate data. Most of the unusual divergence comes after 1994. The homicide data are consistent with an account that credits only the changes William Bratton made as police commissioner from 1994. Robbery moved enough before then, under Mayor David Dinkins and Commissioner Lee Brown, that such an account has to explain it.</p></div>
+
+    <div><h3>State policy and spillovers</h3><p>Buffalo shares New York State’s prison and sentencing policy, and Newark is in New York City’s metropolitan area, where displaced crime might land. Both carry weight in some twins. Leaving them out (the explorer has a button) reduces the 1991 synthetic control estimates from 47% to 42% for homicide and from 37% to 31% for robbery. The synthetic difference-in-differences estimates and the 1994 estimates barely move.</p></div>
+
+    <div><h3>Crack, abortion, lead, prisons and the economy</h3><p>Anything nationwide cancels out. For <a href="https://doi.org/10.1162/00335530151144050">abortion legalization</a>, the twin can be restricted to cities in other states that legalized early; New York City still falls well below it. For crack, the twin can be restricted to <a href="https://en.wikipedia.org/wiki/Crack_epidemic">cities where crack had arrived by 1986</a>, with the same result. <a href="https://eprints.gla.ac.uk/332830">A 2022 meta-analysis</a> finds that publication bias has overstated lead’s effect on crime. New York City’s <a href="https://www.themarshallproject.org/2016/10/28/better-by-half">incarceration rate later fell while its crime kept falling</a>. The model has no local economic or demographic controls, so a shift in either that was particular to New York City would appear inside the gap.</p></div>
+
+    <div><h3>Causes</h3><p>This design measures the size and timing of New York City’s divergence and cannot divide it among causes. Police headcount, compared with other cities’ headcount, <a href="#account">accounts for about 6% of the main homicide gap at an elasticity of −0.5 and about 11% at −0.84</a>. Studies of tactics disagree: <a href="https://www.ojp.gov/ncjrs/virtual-library/abstracts/impact-order-maintenance-policing-new-york-city-homicide-and">Rosenfeld, Fornango and Rengifo</a> find that order-maintenance arrests helped modestly, <a href="https://doi.org/10.1080/07418825.2012.752026">Greenberg</a> finds no effect of CompStat or misdemeanor arrests, and <a href="https://www.law.nyu.edu/sites/default/files/siwp/WP9Zimring.pdf">Zimring</a> credits new tactics and management. In these data New York City’s decline after 1990 ranks 1st to 4th among 54 big cities, a third to a half beyond its peers, with wide uncertainty, especially for homicide. How the police department was deployed and managed is a leading candidate explanation, and these data cannot separate it from other local changes.</p></div>
+  </div>
+</section>
+
+<section class="sec" id="checks">
+  <h2>Robustness checks</h2>
+  <p>Each row is a question about the method, the test that was run and its result. Scripts for the rows marked with an asterisk are not in the <a href="https://github.com/joshgreenman1973/experiments/tree/main/nyc-crime-drop-lab">project folder</a>; the rest can be rerun from the published code or in the explorer.</p>
+  <div class="scroll"><table class="h wide">
+    <thead><tr><th>Question</th><th>Test</th><th>Result</th><th>Reading</th></tr></thead>
+    <tbody>
+    <tr><td>Synthetic control solver*</td><td>Compared with the <a href="https://github.com/sdfordham/pysyncon">pysyncon</a> package and with SciPy’s SLSQP optimizer.</td><td>Average gaps agree within 2.5 log points. Where they differ, this page’s fit has the lower error before the start year; synthetic control weights are not unique.</td><td><span class="state s-ok"><i></i>Holds</span></td></tr>
+    <tr><td>Synthetic difference-in-differences code</td><td>Compared with <a href="https://github.com/amazon-science/azcausal">azcausal</a>, a Python port of the R <a href="https://synth-inference.github.io/synthdid/">synthdid</a> package, including its step that zeroes small weights and its noise estimate.</td><td>Estimates and placebo standard errors agree within 0.0005 log points on all six main specifications. Both reproduce the R package’s published estimate for California’s Proposition 99, −15.604 (<a href="analysis/results/sdid_check.json">results</a>).</td><td><span class="state s-ok"><i></i>Holds</span></td></tr>
+    <tr><td>Precision of the placebo fits*</td><td>Placebo fits at 6,000 and at 20,000 solver iterations.</td><td>At 6,000, the fit-error ratios were off by up to 7%. The page runs every placebo at 20,000.</td><td><span class="state s-ok"><i></i>Holds</span></td></tr>
+    <tr><td>Size of the uncertainty</td><td>95% permutation intervals and, for synthetic difference-in-differences, placebo standard errors.</td><td>Under synthetic difference-in-differences: homicide −65% to +3% from 1991 and −68% to 0% from 1994; robbery −62% to −4% and −56% to −5%; violent crime −57% to −7% and −51% to −1%. Ten of the 18 main intervals reach zero.</td><td><span class="state s-lim"><i></i>Limits the claim</span></td></tr>
+    <tr><td>Noise from small cities*</td><td>Placebo standard errors using only cities over 500,000 or over 700,000; correlation of placebo effect size with population.</td><td>The intervals barely change and the correlation is 0.02.</td><td><span class="state s-ok"><i></i>Holds</span></td></tr>
+    <tr><td>Conformal inference*</td><td><a href="https://doi.org/10.1080/01621459.2021.1920957">Chernozhukov, Wüthrich and Zhu’s</a> permutation test over a grid of effects.</td><td>With 27 yearly observations it cannot rule out any effect from −73% to +49%.</td><td><span class="state s-open"><i></i>Not informative</span></td></tr>
+    <tr><td>Divergence before 1994</td><td>New York City’s 1993 gap ranked against the placebo cities, with the comparison starting in 1991.</td><td>Of 54 cities, homicide ranks 7th (synthetic control), 5th (demeaned) and 14th (synthetic difference-in-differences). Robbery ranks 4th, 4th and 5th. Violent crime ranks 4th, 8th and 5th.</td><td><span class="state s-lim"><i></i>Limits the claim</span></td></tr>
+    <tr><td>Overfitting</td><td>Placebo in time: comparison starting in 1986 or 1988 and followed to 1990.</td><td>New York City ranks 23rd to 36th of 54 before 1990.</td><td><span class="state s-ok"><i></i>Holds</span></td></tr>
+    <tr><td>New York City outside the other cities’ range*</td><td>Counted the years before 1991 in which New York City was above or below every comparison city.</td><td>None, for all three crimes.</td><td><span class="state s-ok"><i></i>Holds</span></td></tr>
+    <tr><td>State policy and spillovers</td><td>Left out Buffalo (New York State) and Newark (New York City’s metropolitan area).</td><td>The 1991 synthetic control estimates shrink, from −47% to −42% for homicide and from −37% to −31% for robbery. The others barely move.</td><td><span class="state s-lim"><i></i>Limits the claim</span></td></tr>
+    <tr><td>Chicago’s change in crime recording</td><td>Left out Chicago.</td><td>Estimates move 2 percentage points or less.</td><td><span class="state s-ok"><i></i>Holds</span></td></tr>
+    <tr><td>Post-1994 downgrading of robbery</td><td>No test is possible with these data.</td><td>Homicide is checked against death certificates. Robbery has no independent city-level record here.</td><td><span class="state s-open"><i></i>Not resolved</span></td></tr>
+    <tr><td>Three crimes and two start years</td><td><a href="https://www.jstor.org/stable/4615733">Holm’s adjustment</a> across the six tests; a joint permutation test on each city’s worst rank across the six.</td><td>Holm’s adjustment cannot go below 0.11 with 54 cities. The joint test gives p = 1/54 (0.019) under every estimator (<a href="analysis/results/joint_test.json">results</a>).</td><td><span class="state s-ok"><i></i>Holds</span></td></tr>
+    <tr><td>Police homicide counts</td><td>Rebuilt homicide from federal death certificates by city of residence, 1979 to 2001, and reran every estimator with a full set of placebos.</td><td>New York City’s two homicide series correlate at 0.999. Gaps move 4 percentage points or less, and New York City ranks 1st or 2nd of 51 (<a href="analysis/results/cdc_results.json">results</a>).</td><td><span class="state s-ok"><i></i>Holds</span></td></tr>
+    <tr><td>A bias-corrected estimator</td><td><a href="https://doi.org/10.1080/01621459.2021.1929245">Augmented synthetic control</a> (ridge version), with a full set of placebos.</td><td>Within 2 percentage points of synthetic control on all six main specifications. New York City ranks 1st to 5th of 54 (<a href="analysis/results/ascm.json">results</a>).</td><td><span class="state s-ok"><i></i>Holds</span></td></tr>
+    <tr><td>Normality of the placebo estimates</td><td>Permutation intervals by test inversion, built from the placebo cities’ average gaps.</td><td>Close to the placebo standard-error intervals. A version built on the fit-error ratio does not work here: many cities fit almost perfectly before 1991, their ratios become very large, and the interval comes out empty or covers every value tested.</td><td><span class="state s-ok"><i></i>Holds</span></td></tr>
+    <tr><td>A wider set of cities</td><td>All 58 cities over 100,000.</td><td>Estimates move 0 to 5 percentage points. Homicide from 1994 grows to −44% (synthetic control) and −45% (synthetic difference-in-differences). New York City ranks 1st to 4th of 58.</td><td><span class="state s-ok"><i></i>Holds</span></td></tr>
+    <tr><td>Covariates and property crime</td><td>Not tested.</td><td>The dataset has neither.</td><td><span class="state s-open"><i></i>Not resolved</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="sec" id="method">
+  <div class="split">
+    <div>
+      <h2>Method</h2>
+      <h3 style="margin-top:0">Panel</h3>
+      <p>City-years from 1975 to 2005 from the FBI’s Uniform Crime Reports, as <a href="https://github.com/themarshallproject/city-crime">compiled by The Marshall Project</a>. Rates are per 100,000 residents. In log mode each series is the natural log of its rate, so gaps read as percent differences. County police departments and the national total are excluded, as is Louisville, whose department merged with the county’s in 2003. That leaves 58 cities, 54 of them with 250,000 or more residents in 1990.</p>
+      <h3>Estimators</h3>
+      <p>Synthetic control (<a href="https://doi.org/10.1198/jasa.2009.ap08746">Abadie, Diamond and Hainmueller</a>) chooses weights w ≥ 0 that sum to 1 and minimise the squared distance, before the start year, between New York City and the weighted sum of the other cities. The gap is New York City minus the twin. Demeaned synthetic control allows a constant difference in level: the weights are fitted to demeaned series and the gap is re-centred on its mean before the start year (<a href="https://www.nber.org/papers/w22791">Doudchenko and Imbens</a>; <a href="https://doi.org/10.3982/QE1596">Ferman and Pinto</a>). Synthetic difference-in-differences (<a href="https://doi.org/10.1257/aer.20190159">Arkhangelsky, Athey, Hirshberg, Imbens and Wager</a>) adds an intercept and a ridge penalty to the city weights, ζ² = √(T<sub>post</sub>)·σ², where σ is the standard deviation of the comparison cities’ year-to-year changes before the start year. It also weights the years before the start year so that they match the comparison cities’ average afterward. The effect is the double difference against that weighted baseline.</p>
+      <h3>Solver</h3>
+      <p>Accelerated projected gradient descent onto the simplex, with up to 20,000 iterations for New York City’s fit and for each placebo. A full set of placebos takes several seconds; the bar above the gap chart shows progress. Against SciPy’s SLSQP optimizer on the main specifications, the largest difference in any gap is 0.0007 log points.</p>
+      <h3>Inference</h3>
+      <p>Each other city is treated in turn as if it were New York City, with New York City removed from its comparison set (<a href="https://doi.org/10.1257/jel.20191450">Abadie</a>). The page reports New York City’s rank on its average gap after the start year, and a permutation p-value: the share of cities whose ratio of fit error after the start year to fit error before it (root mean squared prediction error) is at least New York City’s. With N cities the smallest possible p-value is 1/N. The 95% permutation interval inverts a placebo test (<a href="https://doi.org/10.1515/jci-2016-0026">Firpo and Possebom</a>): it keeps every effect size for which New York City’s average log gap, less that effect, is no more extreme than the placebo cities’ gaps (two-sided, p above 0.05). With 54 cities that is New York City’s gap plus or minus the second-largest placebo gap. For synthetic difference-in-differences the page also gives the interval based on the placebo standard error, as Arkhangelsky and co-authors propose. Across the six main tests, a joint test ranks each city by its worst rank.</p>
+      <h3>Estimators run offline</h3>
+      <p><a href="https://doi.org/10.1080/01621459.2021.1891924">Matrix completion</a> (Athey and co-authors) is too slow for a browser. Run offline on the main specification, it gave New York City gaps in 2001 of −38% for homicide, −42% for robbery and −40% for violent crime with a 1991 start, and −45%, −46% and −38% with a 1994 start. <a href="https://doi.org/10.1080/01621459.2021.1929245">Augmented synthetic control</a> (Ben-Michael, Feller and Rothstein, ridge version, run with <a href="https://github.com/sdfordham/pysyncon">pysyncon</a>) gave average gaps of −47%, −36% and −35% from 1991 and −39%, −34% and −30% from 1994. No covariates are used: the twin is matched on each crime’s own history. The dataset has no property crime.</p>
+      <h3 id="calc">Calculations behind figures in the text</h3>
+      <p>Police per 100,000 residents in New York City: 32,451 officers and 7,322,564 residents in 1990 give 443; 40,280 officers and 8,008,278 residents in 2000 give 503; 503 ÷ 443 is a rise of 13.5%. Other large cities: 130,242 − 32,451 = 97,791 officers for 45.0 million − 7.3 million = 37.7 million residents in 1990, or 260 per 100,000; 152,858 − 40,280 = 112,578 officers for 49.4 million − 8.0 million = 41.4 million residents in 2000, or 272; a rise of about 4.8%. Share of the gap from police headcount: −0.5 × ln(1.135 ÷ 1.048) = −0.040 log points, against a main homicide gap of ln(1 − 0.468) = −0.630, or 6%; at −0.84 the share is 11%. Homicide declines from 1990 to 1998: (2,167 − 655) ÷ 2,167 = 70% on death certificates and (2,245 − 633) ÷ 2,245 = 72% in police reports. The 0.999 correlation is between the logs of the two yearly homicide counts for New York City, 1979 to 2001 (<a href="https://github.com/joshgreenman1973/experiments/blob/main/nyc-crime-drop-lab/analysis/cdc_validate.py">cdc_validate.py</a>).</p>
+    </div>
+    <div>
+      <h2>Data notes</h2>
+      <p>These city-years had fewer than 12 months of police reports and are filled by straight-line interpolation in the chosen scale: <span id="badlist"></span></p>
+      <p>The FBI’s population figures for 1991 to 1999 were carried forward from the 1990 census and ran low for fast-growing cities, which makes those years’ rates too high. The smoothing option replaces them with a straight line between the 1990 and 2000 counts.</p>
+      <p>Chicago’s reported violent crime rate rose from <a href="data/ucr_crime_1975_2015.csv">877 per 100,000 in 1982 to 2,011 in 1984</a> while its homicide count went from 668 to 741. A jump of that size with homicide nearly flat is consistent with a change in how crimes were recorded. It affects Chicago’s robbery and violent crime series and leaves homicide unaffected.</p>
+      <p>Death certificates count a homicide in the dead person’s city of residence, and police count it where the killing happened, so the two can differ for a city whose residents are often killed elsewhere. For New York City the totals for 1979 to 2001 differ by 0.4%. Across the 51 cities used, the median difference between the two totals is 6.8%. Tucson’s city coding jumps 43% in 1999, so its 1999 to 2001 death-record values are replaced with its 1998 value. Honolulu’s police department covers the whole county, so Honolulu County’s death records are used.</p>
+      <h2 style="margin-top:28px">Data and code</h2>
+      <p>The scripts, the city-level data and the results files are in <a href="https://github.com/joshgreenman1973/experiments/tree/main/nyc-crime-drop-lab">this project’s folder on GitHub</a>. <a href="https://github.com/joshgreenman1973/experiments/blob/main/nyc-crime-drop-lab/METHODOLOGY.md">METHODOLOGY.md</a> describes every source, assumption, calculation and exclusion, and lists the commands that rebuild the analysis from the public files.</p>
+      <p>Downloads: <a href="data/ucr_crime_1975_2015.csv">police-reported crime by city, 1975 to 2015</a> (The Marshall Project’s file), <a href="data/cdc/city_homicides_1979_2001.csv">death-certificate homicides by city, 1979 to 2001</a>, <a href="data/crime_data_v2.json">the panel this page loads</a>, <a href="analysis/results/main_results.json">main results</a> and <a href="analysis/results/cdc_results.json">death-certificate results</a>.</p>
+      <p>Other reading on the 1990s decline: <a href="https://doi.org/10.1257/089533004773563485">Levitt’s 2004 survey</a> of explanations for the national drop, and <a href="https://www.law.nyu.edu/sites/default/files/siwp/WP9Zimring.pdf">Zimring’s account</a> of New York City’s.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <p>New York City crime drop lab. An experiment, built Dec. 2, 2026. Reports of errors are welcome.</p>
+  <p class="caution">And please read this AI caution. The question and the direction of the work are the author’s (a human). The statistical analysis, the code, the page and its text were produced by Anthropic’s Claude under that direction. Quality control on this project: the published code produces every figure in the two results tables, and the page’s builder checks the main figures quoted in the text against the results files; the synthetic difference-in-differences code was matched against an independent package and against a published benchmark; the homicide result was rebuilt from death certificates, a separate record; the browser’s estimates were compared with the same estimates computed in Python; and every source link was tested. The risks of using AI remain, and red flags are welcome.</p>
+</footer>
+
+</div>
+<script>
+{
+const D = __DATA__;
+const SPEC = __SPEC__;
+const NY = 'New York City';
+__EST__
+const EST = makeEST();
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pop90 = Object.fromEntries(D.cities.map(c => [c.n, c.pop[D.years.indexOf(1990)]]));
+const cityByName = Object.fromEntries(D.cities.map(c => [c.n, c]));
+const POOLF = { all: () => true, abortion: c => c.ab, crack: c => c.cr, big: c => pop90[c.n] >= 700000, nemw: c => c.ne };
+const OUTN = { hom: 'Homicide rate', rob: 'Robbery rate', vio: 'Violent crime rate', cdc: 'Homicide rate from death certificates' };
+const OUTL = { hom: 'homicide rate', rob: 'robbery rate', vio: 'violent crime rate', cdc: 'homicide rate in death certificates' };
+const OUTS = { hom: 'homicide', rob: 'robbery', vio: 'violent crime', cdc: 'homicide' };
+const POOLN = { all: 'all cities', abortion: 'early-abortion states', crack: 'cities with crack by 1986', big: 'cities over 700,000', nemw: 'older Northeast and Midwest cities' };
+const METN = { scm: 'synthetic control', dscm: 'demeaned synthetic control', sdid: 'synthetic difference-in-differences' };
+const DEF = { o: 'hom', m: 'scm', t0: 1991, ys: 1975, ye: 2001, pool: 'all', minPop: 250000, log: true, pi: true, ex: [] };
+let S = JSON.parse(JSON.stringify(DEF));
+let R = null, PL = [], gen = 0, worker = null, specFilter = 'all';
+
+const opts = () => ({ outcome: S.o, minPop: S.minPop, popInterp: S.pi, y0: S.ys, y1: S.ye, transform: S.log ? 'log' : 'level', keep: n => n === NY || (POOLF[S.pool](cityByName[n]) && !S.ex.includes(n)) });
+const toPct = (y, g) => S.log ? Math.exp(g) - 1 : g / (y - g);
+const fmtP = (x, d = 0) => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(d) + '%';
+const absP = x => Math.abs(x * 100).toFixed(0) + '%';
+
+function syncControls() {
+  for (const [id, k] of [['#c-o', 'o'], ['#c-m', 'm']]) for (const b of document.querySelectorAll(id + ' button')) b.setAttribute('aria-pressed', b.dataset.v === S[k]);
+  for (const b of document.querySelectorAll('#c-so button')) b.setAttribute('aria-pressed', b.dataset.v === specFilter);
+  $('#c-t0').value = S.t0; $('#c-ys').value = S.ys; $('#c-ye').value = S.ye; $('#c-pool').value = S.pool; $('#c-min').value = S.minPop; $('#c-log').checked = S.log; $('#c-pi').checked = S.pi;
+  $('#c-ys').min = S.o === 'cdc' ? 1979 : 1975; $('#c-ye').max = S.o === 'cdc' ? 2001 : 2005; $('#cdcnote').hidden = S.o !== 'cdc';
+  $('#v-t0').textContent = S.t0; $('#v-ys').textContent = S.ys; $('#v-ye').textContent = S.ye;
+  $('#excl').innerHTML = S.ex.map(n => `<button class="chip" aria-pressed="true" data-n="${esc(n)}" title="Put back">${esc(n)} ×</button>`).join('');
+  const inPool = D.cities.filter(c => c.n !== NY && pop90[c.n] >= S.minPop && POOLF[S.pool](c));
+  $('#citylist').innerHTML = inPool.map(c => `<label><input type="checkbox" data-n="${esc(c.n)}" ${S.ex.includes(c.n) ? '' : 'checked'}>${esc(c.n)}</label>`).join('');
+}
+
+function validate() {
+  if (S.ys > S.t0 - 5) return 'The twin needs at least 5 years of history before the comparison starts. Move “Fit the twin from” earlier or “Comparison starts” later.';
+  if (S.t0 > S.ye) return 'The comparison has to start in or before the last year followed.';
+  return null;
+}
+
+function run() {
+  const err = validate(); syncControls();
+  $('#warn').hidden = !err; if (err) { $('#warn').textContent = err; return; }
+  const P = EST.buildPanel(D, opts()); const ti = P.names.indexOf(NY);
+  if (P.names.length < 4) { $('#warn').hidden = false; $('#warn').textContent = 'Too few cities are left to build a twin.'; return; }
+  const f = EST.fit(P, ti, S.t0, S.m, 20000);
+  const y = Array.from(P.M[ti]);
+  const pct = f.gap.map((g, i) => toPct(y[i], g));
+  const post = P.years.map(t => t >= S.t0), pre = post.map(b => !b);
+  const avgPct = S.log ? Math.exp(f.postMean) - 1 : pct.filter((_, i) => post[i]).reduce((a, b) => a + b, 0) / post.filter(Boolean).length;
+  const prePct = Math.sqrt(pct.filter((_, i) => pre[i]).reduce((a, b) => a + b * b, 0) / pre.filter(Boolean).length);
+  const postRms = Math.sqrt(pct.filter((_, i) => post[i]).reduce((a, b) => a + b * b, 0) / post.filter(Boolean).length);
+  R = { P, ti, f, y, pct, avgPct, prePct, ratio: postRms / prePct, years: P.years, nDonors: P.names.length - 1 };
+  PL = []; renderReadout(); drawTwin(); drawGap(); renderDonors(); drawSpec(); renderAccount(); $('#loo').textContent = '';
+  startPlacebos();
+}
+
+function renderReadout() {
+  const r = R, yrs = r.years, i93 = yrs.indexOf(1993), i99 = yrs.indexOf(1999), iend = yrs.length - 1;
+  const done = PL.length, all = r.nDonors;
+  $('#answer').innerHTML = `From ${S.t0} to ${S.ye}, New York City’s ${OUTL[S.o]} averaged <b>${absP(r.avgPct)} ${r.avgPct < 0 ? 'below' : 'above'}</b> its twin’s (${METN[S.m]}).`;
+  $('#t1').textContent = `${OUTN[S.o]}: New York City and its synthetic twin`;
+  let rank = '…', pv = '…';
+  if (done) {
+    const better = PL.filter(p => p.avg < r.avgPct).length; rank = `${better + 1} of ${done + 1}`;
+    const ge = PL.filter(p => p.ratio >= r.ratio).length; pv = ((ge + 1) / (done + 1)).toFixed(3);
+  }
+  // 95% permutation interval by test inversion: keep every effect for which New York City's average gap less that
+  // effect is no more extreme than the placebo cities' gaps (two-sided, p > 0.05). Needs every placebo, and logs.
+  let iv = '…', se = null;
+  if (!S.log) iv = 'needs log mode';
+  else if (done === all && done >= 19) {
+    const t = Math.log(1 + r.avgPct), ab = PL.map(p => Math.abs(Math.log(1 + p.avg))).sort((a, b) => b - a);
+    const k = Math.floor(0.05 * (done + 1) - 1) + 1, dl = ab[k - 1];
+    iv = fmtP(Math.exp(t - dl) - 1) + ' to ' + fmtP(Math.exp(t + dl) - 1);
+    if (S.m === 'sdid') { const v = PL.map(p => Math.log(1 + p.avg)), mu = v.reduce((a, b) => a + b, 0) / v.length, sd = Math.sqrt(v.reduce((a, b) => a + (b - mu) ** 2, 0) / (v.length - 1));
+      se = fmtP(Math.exp(t - 1.96 * sd) - 1) + ' to ' + fmtP(Math.exp(t + 1.96 * sd) - 1); }
+  } else if (done === all) iv = 'needs at least 20 cities';
+  const rows = [
+    [`Gap in ${yrs[iend]}`, fmtP(r.pct[iend])],
+    [`Twin’s average miss before ${S.t0} (root mean square)`, (r.prePct * 100).toFixed(1) + '%'],
+    [`New York City’s rank when every city is run through the same test${done < all ? ` (${done} of ${all} run so far)` : ''}`, rank],
+    ['Permutation p-value, from the ratio of fit error after and before the start year', pv],
+    ['95% permutation interval for the average gap', iv]
+  ];
+  if (se) rows.push(['95% interval from the placebo standard error', se]);
+  if (S.t0 <= 1993 && i93 >= 0 && i99 >= 0) {
+    const a = Math.log(1 + r.pct[i93]), b = Math.log(1 + r.pct[i99]);
+    rows.push(['Share of the 1999 gap already open in 1993', b < 0 ? Math.round(100 * a / b) + '%' : 'not defined']);
+    if (done) { const k = PL.filter(p => Math.log(1 + p.pct[i93]) < a).length; rows.push(['Rank of New York City’s 1993 gap', `${k + 1} of ${done + 1}`]); }
+  }
+  $('#readout').innerHTML = '<tbody>' + rows.map(c => `<tr><td>${esc(c[0])}</td><td class="n">${esc(c[1])}</td></tr>`).join('') + '</tbody>';
+}
+
+// generic axis helpers
+function scaleLin(d0, d1, r0, r1) { return v => r0 + (v - d0) / (d1 - d0) * (r1 - r0); }
+function niceTicks(lo, hi, n) { const span = hi - lo, step0 = span / n, mag = 10 ** Math.floor(Math.log10(step0)), st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0); const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(10)); return out; }
+function yearTicks(y0, y1, W) { const step = W < 520 ? 10 : 5; const t = []; for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) t.push(y); return t; }
+
+function drawTwin() {
+  const s = $('#f1 svg'), W = s.clientWidth, H = s.clientHeight; if (!W || !R) return;
+  const zero = $('#c-zero').checked;
+  const m = { l: 52, r: 14, t: 12, b: 26 }, yrs = R.years, act = R.y.map(v => S.log ? Math.exp(v) : v), syn = R.y.map((v, i) => S.log ? Math.exp(v - R.f.gap[i]) : v - R.f.gap[i]);
+  const all = act.concat(syn), lo = Math.min(...all), hi = Math.max(...all);
+  const X = scaleLin(yrs[0], yrs[yrs.length - 1], m.l, W - m.r);
+  let Y, ticks;
+  if (zero) { const b = hi * 1.05; Y = scaleLin(0, b, H - m.b, m.t); ticks = niceTicks(0, b, 5); }
+  else if (S.log) { const a = Math.log(lo * 0.92), b = Math.log(hi * 1.08); Y = v => scaleLin(a, b, H - m.b, m.t)(Math.log(v)); const cand = [1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 500, 700, 1000, 1500, 2000, 3000, 5000]; ticks = cand.filter(v => v >= lo * 0.92 && v <= hi * 1.08); if (ticks.length > 6) ticks = ticks.filter((_, i) => i % 2 === 0); }
+  else { const a = lo * 0.92, b = hi * 1.05; Y = scaleLin(a, b, H - m.b, m.t); ticks = niceTicks(a, b, 5); }
+  const path = arr => arr.map((v, i) => (i ? 'L' : 'M') + X(yrs[i]).toFixed(1) + ',' + Y(v).toFixed(1)).join('');
+  const x0 = X(S.t0);
+  s.innerHTML = `<rect x="${x0}" y="${m.t}" width="${W - m.r - x0}" height="${H - m.t - m.b}" fill="var(--bg2)"/>` +
+    ticks.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 0 ? 'var(--fg2)' : 'var(--grid)'}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toLocaleString()}</text>`).join('') +
+    yearTicks(yrs[0], yrs[yrs.length - 1], W).map(t => `<text x="${X(t)}" y="${H - 6}" text-anchor="middle">${t}</text>`).join('') +
+    `<line x1="${x0}" x2="${x0}" y1="${m.t}" y2="${H - m.b}" stroke="var(--fg2)" stroke-dasharray="3 3"/>` +
+    `<path d="${path(syn)}" fill="none" stroke="var(--twin)" stroke-width="2"/><path d="${path(act)}" fill="none" stroke="var(--ny)" stroke-width="2.6"/>`;
+  $('#cap1').textContent = `${S.o === 'cdc' ? 'Homicides' : S.o === 'hom' ? 'Homicides' : S.o === 'rob' ? 'Robberies' : 'Violent crimes'} per 100,000 residents, ${zero ? 'linear scale from zero' : S.log ? 'log scale' : 'linear scale that does not start at zero'}. Shaded years are the comparison period, from ${S.t0}.`;
+}
+
+function drawGap() {
+  const s = $('#f2 svg'), W = s.clientWidth, H = s.clientHeight; if (!W || !R) return;
+  const m = { l: 52, r: 14, t: 18, b: 26 }, yrs = R.years;
+  const good = PL.filter(p => p.pre <= Math.max(2 * R.prePct, 0.08));
+  let vals = R.pct.slice(); for (const p of good) vals = vals.concat(p.pct);
+  let lo = Math.min(-0.1, ...vals), hi = Math.max(0.1, ...vals); lo = Math.max(lo, -0.95); hi = Math.min(hi, 1.5);
+  const X = scaleLin(yrs[0], yrs[yrs.length - 1], m.l, W - m.r), Y = scaleLin(lo * 1.05, hi * 1.05, H - m.b, m.t);
+  const clampY = v => Y(Math.max(lo * 1.05, Math.min(hi * 1.05, v)));
+  const path = arr => arr.map((v, i) => (i ? 'L' : 'M') + X(yrs[i]).toFixed(1) + ',' + clampY(v).toFixed(1)).join('');
+  const ev = [[1991, '1'], [1993.85, '2'], [1994.25, '3']].filter(e => e[0] >= yrs[0] && e[0] <= yrs[yrs.length - 1]);
+  s.innerHTML = niceTicks(lo, hi, 6).map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 0 ? 'var(--fg2)' : 'var(--grid)'}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%</text>`).join('') +
+    yearTicks(yrs[0], yrs[yrs.length - 1], W).map(t => `<text x="${X(t)}" y="${H - 6}" text-anchor="middle">${t}</text>`).join('') +
+    ev.map((e, k) => `<line x1="${X(e[0])}" x2="${X(e[0])}" y1="${m.t}" y2="${H - m.b}" stroke="var(--fg2)" stroke-dasharray="1 3"/><text x="${X(e[0]) + (k === 1 ? -4 : 4)}" y="${m.t - 4}" text-anchor="${k === 1 ? 'end' : 'start'}" style="font-weight:700;fill:var(--fg)">${e[1]}</text>`).join('') +
+    good.map(p => `<path d="${path(p.pct)}" fill="none" stroke="var(--fg2)" stroke-opacity=".38" stroke-width="1"/>`).join('') +
+    `<path d="${path(R.pct)}" fill="none" stroke="var(--ny)" stroke-width="2.8"/>`;
+  const hidden = PL.length - good.length;
+  $('#t2').textContent = PL.length ? `Gap between New York City and its twin, and the same gap for ${good.length} other cities${hidden ? ` (${hidden} more were tested but are not drawn because their twins fit poorly before ${S.t0})` : ''}` : 'Gap between New York City and its twin';
+}
+
+function renderDonors() {
+  const ws = R.f.weights.filter(d => d.w >= 0.005);
+  $('#donors').innerHTML = ws.map(d => `<li><span>${esc(d.n)}<span class="bar" style="width:${(d.w * 100).toFixed(1)}%"></span></span><span class="pc">${(d.w * 100).toFixed(0)}%</span><button data-n="${esc(d.n)}" aria-label="Leave out ${esc(d.n)}">×</button></li>`).join('') ||
+    '<li><span class="small">The weight is spread thinly across many cities.</span></li>';
+}
+
+// placebo runs in a worker so the page stays responsive
+const workerSrc = `${makeEST.toString()}\nconst EST=makeEST();let D;\nonmessage=e=>{const m=e.data;if(m.D){D=m.D;return;}\nconst o=m.o;o.keep=n=>n!=='New York City'&&m.pool.includes(n);\nif(m.job==='placebo'){const P=EST.buildPanel(D,o);for(let i=0;i<P.names.length;i++){const f=EST.fit(P,i,m.t0,m.m,20000);const y=P.M[i];const pct=f.gap.map((g,k)=>o.transform==='log'?Math.exp(g)-1:g/(y[k]-g));const pre=P.years.map(t=>t<m.t0);const rms=b=>{const a=pct.filter((_,k)=>pre[k]===b);return Math.sqrt(a.reduce((s,x)=>s+x*x,0)/a.length)};const post=pct.filter((_,k)=>!pre[k]);const avg=o.transform==='log'?Math.exp(f.postMean)-1:post.reduce((s,x)=>s+x,0)/post.length;postMessage({gen:m.gen,n:P.names[i],pct,pre:rms(true),ratio:rms(false)/rms(true),avg,total:P.names.length});}}\nif(m.job==='loo'){const out=[];for(const drop of m.drops){o.keep=n=>(n==='New York City'||m.pool.includes(n))&&n!==drop;const P=EST.buildPanel(D,o);const f=EST.fit(P,P.names.indexOf('New York City'),m.t0,m.m,20000);const y=P.M[P.names.indexOf('New York City')];const post=f.gap.map((g,k)=>o.transform==='log'?Math.exp(g)-1:g/(y[k]-g)).filter((_,k)=>P.years[k]>=m.t0);out.push({drop,avg:o.transform==='log'?Math.exp(f.postMean)-1:post.reduce((s,x)=>s+x,0)/post.length});}postMessage({gen:m.gen,loo:out});}};`;
+function newWorker() {
+  if (worker) worker.terminate();
+  try { worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' }))); worker.postMessage({ D }); worker.onmessage = onWorker; }
+  catch (e) { worker = null; }
+}
+function poolNames() { return D.cities.filter(c => c.n !== NY && pop90[c.n] >= S.minPop && POOLF[S.pool](c) && !S.ex.includes(c.n)).map(c => c.n); }
+function plainOpts() { const o = opts(); delete o.keep; return o; }
+function startPlacebos() {
+  gen++; newWorker(); $('#prog').style.width = '0'; $('#prog').parentNode.style.visibility = 'visible';
+  if (!worker) { $('#t2').textContent = 'The placebo tests need Web Workers, which this browser is blocking.'; return; }
+  worker.postMessage({ job: 'placebo', gen, o: plainOpts(), pool: poolNames(), t0: S.t0, m: S.m });
+}
+let drawPending = false;
+function onWorker(e) {
+  const m = e.data; if (m.gen !== gen) return;
+  if (m.loo) {
+    const v = m.loo.map(x => x.avg); const lo = Math.min(...v), hi = Math.max(...v);
+    const worst = m.loo.find(x => x.avg === hi);
+    $('#loo').textContent = m.loo.length ? `With each of the twin’s ${m.loo.length} largest cities left out in turn, the average gap ranges from ${fmtP(lo)} to ${fmtP(hi)}. The gap closest to zero comes from leaving out ${worst.drop}.` : 'No city carries enough weight to test.';
+    return;
+  }
+  PL.push(m); $('#prog').style.width = (100 * PL.length / m.total) + '%'; $('#prog').parentNode.style.visibility = PL.length >= m.total ? 'hidden' : 'visible';
+  if (!drawPending) { drawPending = true; requestAnimationFrame(() => { drawPending = false; renderReadout(); drawGap(); }); }
+}
+
+// specification curve
+function drawSpec() {
+  const s = $('#f3 svg'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const rows = SPEC.filter(r => specFilter === 'all' || r.o === specFilter).map(r => ({ ...r, pct: Math.exp(r.e) - 1 })).sort((a, b) => a.pct - b.pct);
+  const m = { l: 48, r: 12, t: 12, b: 22 }, lo = Math.min(...rows.map(r => r.pct)), hi = Math.max(0.02, ...rows.map(r => r.pct));
+  const X = i => m.l + (i + 0.5) / rows.length * (W - m.l - m.r), Y = scaleLin(lo * 1.06, hi, H - m.b, m.t);
+  const col = { hom: 'var(--sun)', rob: 'var(--lilac)', vio: 'var(--mint)' };
+  const cur = rows.findIndex(r => r.o === S.o && r.m === S.m && r.t === S.t0 && r.s === S.ys && r.p === S.pool);
+  const isGrid = S.ye === 2001 && S.minPop === 250000 && S.log && S.pi && !S.ex.length;
+  const rad = W < 520 ? 2 : 2.6;
+  s.innerHTML = niceTicks(lo, hi, 5).map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${Math.abs(v) < 1e-9 ? 'var(--fg2)' : 'var(--grid)'}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%</text>`).join('') +
+    rows.map((r, i) => r.f > 0.10 ? `<circle cx="${X(i)}" cy="${Y(r.pct)}" r="${rad}" fill="none" stroke="${col[r.o]}" stroke-width="1"/>` : `<circle cx="${X(i)}" cy="${Y(r.pct)}" r="${rad}" fill="${col[r.o]}"/>`).join('') +
+    (isGrid && cur >= 0 ? `<circle cx="${X(cur)}" cy="${Y(rows[cur].pct)}" r="8" fill="none" stroke="var(--fg)" stroke-width="2"/>` : '') +
+    `<text x="${m.l}" y="${H - 5}">Specifications, sorted by size of gap</text>`;
+  const pcts = rows.map(r => r.pct), med = pcts[Math.floor(pcts.length / 2)], last = rows[rows.length - 1];
+  $('#specnote').textContent = `${rows.length} estimates are shown. The median is ${fmtP(med)} and the range is ${fmtP(pcts[0])} to ${fmtP(pcts[pcts.length - 1])}. ${rows.filter(r => r.pct < 0).length} of ${rows.length} are below zero. The estimate closest to zero (${OUTS[last.o]}, ${POOLN[last.p]}, ${METN[last.m]}, starting in ${last.t}) comes from a twin with a fit error of ${(last.f * 100).toFixed(0)}% before the start year.`;
+}
+
+function drawDeaths() {
+  const s = $('#f4 svg'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const ny = cityByName[NY], i0 = D.years.indexOf(1979), i1 = D.years.indexOf(2001), yrs = D.years.slice(i0, i1 + 1);
+  const pol = ny.hom.slice(i0, i1 + 1), cdc = ny.cdc.slice(i0, i1 + 1);
+  const m = { l: 52, r: 14, t: 12, b: 26 }, hi = Math.max(...pol, ...cdc) * 1.06;
+  const X = scaleLin(yrs[0], yrs[yrs.length - 1], m.l, W - m.r), Y = scaleLin(0, hi, H - m.b, m.t);
+  const path = arr => arr.map((v, i) => (i ? 'L' : 'M') + X(yrs[i]).toFixed(1) + ',' + Y(v).toFixed(1)).join('');
+  s.innerHTML = niceTicks(0, hi, 5).map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 0 ? 'var(--fg2)' : 'var(--grid)'}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toLocaleString()}</text>`).join('') +
+    yearTicks(yrs[0], yrs[yrs.length - 1], W).map(t => `<text x="${X(t)}" y="${H - 6}" text-anchor="middle">${t}</text>`).join('') +
+    `<path d="${path(pol)}" fill="none" stroke="var(--ny)" stroke-width="2.6"/><path d="${path(cdc)}" fill="none" stroke="var(--fg)" stroke-width="1.8" stroke-dasharray="5 3"/>`;
+}
+
+// accounting calculator
+const CUSTOM = [0, 1, 2];
+$('#custom').innerHTML = CUSTOM.map(i => `<div class="frow"><div><label for="cu-n${i}">Cause</label><input type="text" id="cu-n${i}" placeholder="for example, misdemeanor arrests"></div><div><label for="cu-c${i}">Extra change in New York City, %</label><input type="number" id="cu-c${i}" step="1"></div><div><label for="cu-e${i}">Elasticity</label><input type="number" id="cu-e${i}" step="0.05"></div></div>`).join('');
+function renderAccount() {
+  if (!R) return;
+  const G = Math.log(1 + R.avgPct);
+  const ny = +$('#p-ny').value / 100, cmp = +$('#p-cmp').value / 100, el = +$('#p-el').value;
+  const items = [{ n: 'More police', v: el * Math.log((1 + ny) / (1 + cmp)) }];
+  for (const i of CUSTOM) { const c = $('#cu-c' + i).value, e = $('#cu-e' + i).value; if (c !== '' && e !== '') items.push({ n: $('#cu-n' + i).value || `Cause ${i + 1}`, v: +e * Math.log(1 + +c / 100) }); }
+  const explained = items.reduce((s, x) => s + x.v, 0), resid = G - explained;
+  const scale = Math.max(Math.abs(G), ...items.map(x => Math.abs(x.v)), Math.abs(resid), 1e-6);
+  const row = (n, v, color) => `<div class="arow"><span>${esc(n)}</span><span class="track"><span class="fill" style="width:${(100 * Math.abs(v) / scale).toFixed(1)}%;background:${color}"></span></span><span class="v">${fmtP(Math.exp(v) - 1)}</span></div>`;
+  $('#acc-h').textContent = `${OUTN[S.o]}: average gap of ${fmtP(R.avgPct)} from ${S.t0} to ${S.ye} (${METN[S.m]})`;
+  $('#acc').innerHTML = row('Measured gap', G, 'var(--ny)') + items.map(x => row(x.n, x.v, 'var(--twin)')).join('') + row('Not accounted for', resid, 'var(--fg2)');
+  const share = G < 0 ? items[0].v / G : NaN;
+  $('#acc-note').textContent = isFinite(share) ? `With these inputs, police headcount accounts for ${Math.round(share * 100)}% of the gap. A cause that pushed crime up carries a plus sign.` : 'The gap is above zero under this setting, so a share cannot be calculated.';
+}
+
+// wiring
+const set = (k, v) => { S[k] = v; schedule(); };
+let tm = null; const schedule = () => { clearTimeout(tm); tm = setTimeout(run, 120); syncControls(); };
+$('#c-m').addEventListener('click', e => { const b = e.target.closest('button'); if (b) set('m', b.dataset.v); });
+$('#c-o').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const v = b.dataset.v;
+  if (v === 'cdc' && S.o !== 'cdc') { S.keepYs = S.ys; S.keepYe = S.ye; S.ys = Math.max(S.ys, 1979); S.ye = Math.min(S.ye, 2001); }
+  else if (v !== 'cdc' && S.o === 'cdc' && S.keepYs != null) { if (S.ys === 1979) S.ys = S.keepYs; if (S.ye === 2001) S.ye = S.keepYe; }
+  set('o', v); });
+$('#c-so').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { specFilter = b.dataset.v; syncControls(); drawSpec(); } });
+$('#c-t0').addEventListener('input', e => set('t0', +e.target.value));
+$('#c-ys').addEventListener('input', e => set('ys', +e.target.value));
+$('#c-ye').addEventListener('input', e => set('ye', +e.target.value));
+$('#c-pool').addEventListener('change', e => { S.ex = []; set('pool', e.target.value); });
+$('#c-min').addEventListener('change', e => set('minPop', +e.target.value));
+$('#c-log').addEventListener('change', e => set('log', e.target.checked));
+$('#c-pi').addEventListener('change', e => set('pi', e.target.checked));
+$('#c-zero').addEventListener('change', drawTwin);
+$('#citylist').addEventListener('change', e => { const n = e.target.dataset.n; if (!n) return; S.ex = e.target.checked ? S.ex.filter(x => x !== n) : S.ex.concat(n); schedule(); });
+$('#excl').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.ex = S.ex.filter(x => x !== b.dataset.n); schedule(); } });
+$('#donors').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !S.ex.includes(b.dataset.n)) { S.ex = S.ex.concat(b.dataset.n); schedule(); } });
+$('#b-nys').addEventListener('click', () => { S.ex = [...new Set(S.ex.concat(['Buffalo, N.Y.', 'Newark, N.J.']))]; schedule(); });
+$('#b-reset').addEventListener('click', () => { S = JSON.parse(JSON.stringify(DEF)); schedule(); });
+$('#b-loo').addEventListener('click', () => {
+  if (!R || !worker) return; const drops = R.f.weights.filter(d => d.w >= 0.02).map(d => d.n);
+  $('#loo').textContent = `Refitting without each of ${drops.length} cities…`;
+  worker.postMessage({ job: 'loo', gen, o: plainOpts(), pool: poolNames(), t0: S.t0, m: S.m, drops });
+});
+document.querySelector('#account').addEventListener('input', renderAccount);
+$('#elp').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('#p-el').value = b.dataset.v; renderAccount(); } });
+const ro = new ResizeObserver(() => { drawTwin(); drawGap(); drawSpec(); drawDeaths(); });
+for (const id of ['#f1', '#f2', '#f3', '#f4']) ro.observe($(id));
+
+$('#badlist').textContent = D.cities.filter(c => c.bad.length).map(c => `${c.n} (${c.bad.join(', ')})`).join('; ') + '.';
+run();
+}
+</script>
+</body>
+</html>
