@@ -12,6 +12,17 @@ Pick a working folder outside the repo and point `LANES_WORK` at it.
 4. `python3 extract.py <bus-data sha> 2026-07-01 2026-07-02 ...` keeps every position of each project's routes inside that project's box, one file a day in `extracts/`. About 15 seconds a day, eight days at once; already-extracted days are skipped. In zsh, pass the dates with `xargs`.
 5. `python3 measure.py` writes `corridor_daily.csv`: each corridor's speed per weekday and direction, 7 a.m. to 7 p.m.
 6. Download MTA Bus Speeds by route and month (data.ny.gov r6db-kkzj, weekdays, hours 7-18, grouped by month, route_id and route_type, summing sum_mileage as `mi` and sum_time as `hrs`) to `$LANES_WORK/mta/routes_monthly_raw.json`.
-7. `python3 build_hub.py ../../data/spotlight/lanes.json` prints each project's figures and writes the page data. It also reads `data/summary/days.json`, `data/route-history/*.json` and `data/spotlight/other-lanes.json` from this project.
+7. `python3 mta_seg.py` downloads MTA Bus Route Segment Speeds (data.ny.gov 58t6-89vi and kufs-yh3x) for every project's routes, weekdays 7 a.m. to 7 p.m., to `$LANES_WORK/mta/seg_<project>.csv`. Already-downloaded projects are skipped; name projects to refresh them (`python3 mta_seg.py tremont flatbush`). The MTA adds a month at a time, a month or two behind.
+8. `python3 seasonal.py` matches those segments to each corridor along the route's GTFS shape and writes `mta_monthly.json`: each corridor's monthly speed since January 2023.
+9. `python3 build_hub.py ../../data/spotlight/lanes.json` prints each project's figures and writes the page data. It also reads `data/summary/days.json` and `data/spotlight/other-lanes.json` from this project.
+
+## Seasons
+
+Buses run fastest in July and August and slow in the fall, so a raw before-and-after change mixes the project with the calendar. Each comparison carries two yardsticks over the same weeks, and the page leads with them, not with a single "net" figure:
+
+- usual for those weeks: the same stretch's change between the same weeks of 2023, 2024 and 2025 (MTA segment speeds; the MTA's timepoint segments are often longer than the project, and the page says how much longer);
+- untouched streets: the change on every other corridor in `projects.json` where nothing was built, opened or under way during either period, at least 0.4 miles long, measured the same way over the same days.
+
+The reading is "faster than normal swings" only when the low end of the street's 90% range beats every yardstick value, "slower" when the high end is below every one, and "within normal swings" otherwise. Each comparison also has a `kind` in `projects.json` (effect, lateConstruction, fromConstruction, construction) that sets the plain-English line on what the comparison can and can't show.
 
 The archive is complete enough to use from July 1, 2026. Projects that changed before then (Madison, Lexington, Broadway in Queens) get a current reading only; Madison's before-and-after comes from the MTA segment analysis on the Flatbush page.

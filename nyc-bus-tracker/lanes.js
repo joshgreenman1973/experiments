@@ -27,6 +27,20 @@
     planned: ['Planned', 'Planned', 'Announced or presented to community boards; no construction found.'],
   };
   const ORDER = ['open', 'building', 'stalled', 'planned'];
+  const KIND = {
+    effect: ['Before work vs. busway in effect', 'This is a result: the street before construction against the street with the busway running.'],
+    lateConstruction: ['Before work vs. final weeks of work', 'Not yet a result. The city declared the lanes finished on Dec. 2, so the latest weeks are the end of construction.'],
+    fromConstruction: ['Final weeks of work vs. lanes open', 'The tracker&rsquo;s archive starts after work began, so the baseline is a torn-up street. The gain overstates the improvement over the street before 2026.'],
+    construction: ['Before work vs. during work', 'Not a result. This measures how construction has affected buses so far.'],
+  };
+  const READ = { faster: 'Faster than normal swings', within: 'Within normal swings', slower: 'Slower than normal swings' };
+  const dirShort = l => l.split(',')[0].replace(/bound$/, '');
+  const span = r => `${ap(r[0])} to ${ap(r[1])}`;
+  const season = r => (r[1] <= `${r[1].slice(0, 4)}-08-31` ? 'summer' : r[0] >= `${r[0].slice(0, 4)}-09-01` ? (r[0] >= `${r[0].slice(0, 4)}-11-01` ? 'late fall' : 'fall') : 'summer into fall');
+  const stopName = n => n.toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase()).replace(/\s*\/\s*/g, ' &amp; ').replace(/\bAv\b/g, 'Av').replace(/(\d)(St|Nd|Rd|Th)\b/g, (m, d, x) => d + x.toLowerCase());
+  const fs = v => `${absPct(v)} ${v < 0 ? 'slower' : 'faster'}`;
+  const pair = (x, y) => ((x < 0) === (y < 0) ? `${absPct(x)} and ${absPct(y)} ${x < 0 ? 'slower' : 'faster'}` : `${fs(x)} and ${fs(y)}`);
+  const yrsList = o => Object.entries(o).map(([y, v]) => `${pctS(v)} in ${y}`).join(', ');
   const zero = {};
   let D;
 
@@ -48,12 +62,26 @@
     const cmp = ser.filter(s => s.compare);
     const parts = [];
     if (cmp.length) {
-      for (const s of cmp) {
-        const c = s.compare;
-        const bg = c.background ? ` Other ${p.borough} routes changed ${pctS(c.background.median)} over the same days, so the net change is <b>${pctS(c.net)}</b>.` : '';
-        parts.push(`<p><b>${esc(s.label)}:</b> <span class="big">${mph(c.before)} to ${mph(c.after)}</span>, <span class="big ${upDown(c.pct)}">${pctS(c.pct)}</span> (90% range ${signed(c.ci90[0])} to ${signed(c.ci90[1])} mph).${bg}</p>`);
+      const c0 = cmp[0].compare, k = KIND[p.compareKind] || ['', ''];
+      parts.push(`<p><b>What&rsquo;s compared: ${esc(k[0].toLowerCase())}.</b> ${k[1]}</p>`);
+      parts.push(`<p class="sub">Before: ${span(c0.beforeRange)} (${c0.beforeDays} weekdays, ${season(c0.beforeRange)}). After: ${span(c0.afterRange)} (${c0.afterDays} weekdays, ${season(c0.afterRange)}).${c0.afterDays < 20 ? ' An early reading: fewer than four weeks.' : ''}</p>`);
+      const rows = cmp.map(s => {
+        const c = s.compare, se = c.seasonal;
+        return `<tr><td>${esc(dirShort(s.label))}</td><td class="num">${c.before.toFixed(1)} to ${c.after.toFixed(1)}</td>
+          <td class="num ${upDown(c.pct)}"><b>${pctS(c.pct)}</b><small>90% range ${pctS(c.ci90pct[0])} to ${pctS(c.ci90pct[1])}</small></td>
+          <td class="num">${se ? `${pctS(se.mean)}<small>${pctS(se.min)} to ${pctS(se.max)}</small>` : '–'}</td>
+          <td>${c.reading ? `<span class="rd ${c.reading}">${READ[c.reading]}</span>` : '–'}</td></tr>`;
+      }).join('');
+      parts.push(`<div class="scroll"><table class="mini"><thead><tr><th>Direction</th><th>mph</th><th>On the street</th><th>Usual for those weeks</th><th>Reading</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+      const se = c0.seasonal, un = c0.untouched;
+      if (se) parts.push(`<p class="sub"><b>Usual for those weeks:</b> the average change between the same weeks of ${Object.keys(se.years).join(', ').replace(/, (?=[^,]*$)/, ' and ')}, before any of this work, from the MTA&rsquo;s segment speeds between ${se.ends.map(stopName).join(' and ')}: ${se.segMiles.toFixed(1)} miles of route${se.share < 0.9 ? `, of which this project is about ${Math.round(se.share * 100)}%` : ''}. The MTA times buses only between a few stops per route, so this is the nearest stretch it measures.</p>`);
+      else parts.push('<p class="sub"><b>Usual for those weeks:</b> not available; the MTA&rsquo;s segment speeds don&rsquo;t cover this stretch in earlier years.</p>');
+      if (un) parts.push(`<p class="sub"><b>Untouched streets:</b> over the same days, the ${un.streets} other streets in this list where nothing was built or under way changed between ${pctS(un.min)} and ${pctS(un.max)} (${un.n} directions, median ${pctS(un.median)}), measured the same way.</p>`);
+      const m26 = cmp.map(s => s.compare.seasonal && s.compare.seasonal.mta2026).filter(Boolean);
+      if (m26.length && p.compareKind === 'effect') {
+        const mo = x => x.map(n => MONTH[n - 1]).join(' and ');
+        parts.push(`<p class="sub"><b>The MTA&rsquo;s own check:</b> on that wider stretch, MTA figures for ${mo(m26[0].after)} 2026 against ${mo(m26[0].before)} 2026 show ${cmp.filter(s => s.compare.seasonal && s.compare.seasonal.mta2026).map(s => `${pctS(s.compare.seasonal.mta2026.pct)} ${dirShort(s.label).toLowerCase()}bound (usually ${yrsList(s.compare.seasonal.mta2026.prior)})`).join('; ')}.</p>`);
       }
-      parts.push(`<p class="sub">Compares ${esc(p.compareLabel || 'the two periods')}: ${cmp[0].compare.beforeDays} and ${cmp[0].compare.afterDays} weekdays.</p>`);
     } else if (ser.some(s => s.latest)) {
       const now = ser.filter(s => s.latest).map(s => `${esc(s.label)}, <b>${mph(s.latest.mph)}</b>`).join('; ');
       const why = p.status === 'open'
@@ -109,10 +137,15 @@
       fmt: (v, full) => (full ? `${v.toFixed(1)} mph` : v.toFixed(1)), zero: zero.cards,
       start: '2026-06-29', end: D.lastDay, bands, events,
       tipHead: pt => `Week of ${ap(pt.d)}`,
-      series: ser.map((s, i) => ({ label: s.label, color: DIRCOL[i], gapDays: 15, endLabel: !(close && i === 1),
-        points: s.weekly.map(w => ({ d: w.d, v: w.v, note: `${esc(s.label)}, ${num(w.n)} weekdays` })) })),
+      series: [
+        ...ser.filter(s => s.compare && s.compare.usualPath && s.compare.usualPath.length > 1).map(s => ({ color: DIRCOL[ser.indexOf(s)], dash: '4 4', width: 1.5, opacity: 0.75, marker: 'none', endLabel: false, gapDays: 15,
+          points: s.compare.usualPath.map(w => ({ d: w.d, v: w.v, note: `${esc(dirShort(s.label))}: usual seasonal path` })) })),
+        ...ser.map((s, i) => ({ label: s.label, color: DIRCOL[i], gapDays: 15, endLabel: !(close && i === 1),
+          points: s.weekly.map(w => ({ d: w.d, v: w.v, note: `${esc(s.label)}, ${num(w.n)} weekdays` })) })),
+      ],
     });
     const keys = ser.length === 2 ? ser.map((s, i) => `<span><i class="sw d${i}"></i><b>${esc(s.label)}</b></span>`) : [];
+    if (ser.some(s => s.compare && s.compare.usualPath && s.compare.usualPath.length > 1)) keys.push('<span><i class="dash-key"></i><b>Usual seasonal path: the before speed, moved week by week as this street&rsquo;s speeds usually move (2023&ndash;25)</b></span>');
     if (bands.length) keys.push('<span><i class="band-key"></i><b>Construction</b></span>');
     if (events.length) keys.push(`<span><i class="ev-key ev-network"></i><b>Opened, ${ap(d.opened)}</b></span>`);
     if (keys.length) host.insertAdjacentHTML('beforeend', `<p class="legend">${keys.join('')}</p>`);
@@ -135,19 +168,28 @@
   }
 
   function score() {
+    const lines = (cmp, f) => cmp.map(x => `<span class="dl"><i>${esc(dirShort(x.label))}</i>${f(x.compare)}</span>`).join('');
     const rows = ORDER.flatMap(st => D.projects.filter(p => p.status === st)).map(p => {
-      const s = p.summary;
       const cmp = (p.series || []).filter(x => x.compare);
-      const measured = s ? `<td class="num ${upDown(s.pct)}">${pctS(s.pct)}<small>${esc(shortWindow(p))}</small></td><td class="num ${upDown(s.net)}">${s.net == null ? '–' : pctS(s.net)}</td>`
-        : `<td class="num">–<small>${p.nowMph != null ? `now ${mph(p.nowMph)}` : 'nothing to measure'}</small></td><td class="num">–</td>`;
-      return `<tr><td class="nm"><a href="#p-${p.id}">${esc(p.name)}</a><small>${esc(p.borough)}</small></td>
-        <td><span class="chip ${p.status}">${{ building: 'Building' }[p.status] || STATUS[p.status][0]}</span></td>
-        <td class="num">${p.riders && p.riders.n ? commas(p.riders.n) : '–'}</td>${measured}</tr>`;
+      const name = `<td class="nm" data-l=""><a href="#p-${p.id}">${esc(p.name)}</a><small>${esc(p.borough)}</small></td>
+        <td data-l="Status"><span class="chip ${p.status}">${{ building: 'Building' }[p.status] || STATUS[p.status][0]}</span></td>`;
+      if (!cmp.length) {
+        const why = p.nowMph == null ? 'Nothing to measure yet.'
+          : p.status === 'open' ? `Opened before the archive starts; no before reading. Now ${mph(p.nowMph)}.`
+            : p.status === 'building' ? `Work began before the archive starts; no before reading. Now ${mph(p.nowMph)}.`
+              : `Nothing built yet. Now ${mph(p.nowMph)}.`;
+        return `<tr class="none">${name}<td data-l="Compared" colspan="4" class="why">${why}</td></tr>`;
+      }
+      const c0 = cmp[0].compare, k = KIND[p.compareKind] || ['', ''];
+      const rds = [...new Set(cmp.map(x => x.compare.reading).filter(Boolean))];
+      return `<tr>${name}
+        <td data-l="Compared">${esc(k[0])}<small>${span(c0.beforeRange)} (${season(c0.beforeRange)}) vs. ${span(c0.afterRange)} (${season(c0.afterRange)})</small></td>
+        <td data-l="On the street" class="num">${lines(cmp, c => `<b class="${upDown(c.pct)}">${pctS(c.pct)}</b>`)}</td>
+        <td data-l="Usual for those weeks" class="num">${lines(cmp, c => (c.seasonal ? pctS(c.seasonal.mean) : '–'))}${c0.untouched ? `<small>Untouched streets: ${pctS(c0.untouched.median)}</small>` : ''}</td>
+        <td data-l="Reading">${rds.length === 1 ? `<span class="rd ${rds[0]}">${READ[rds[0]]}</span>` : lines(cmp, c => (c.reading ? `<span class="rd ${c.reading}">${READ[c.reading]}</span>` : '–'))}</td></tr>`;
     }).join('');
-    $('score').innerHTML = `<thead><tr><th>Project</th><th>Status</th><th>Riders (city)</th><th>Change</th><th>Net</th></tr></thead><tbody>${rows}</tbody>`;
+    $('score').innerHTML = `<thead><tr><th>Project</th><th>Status</th><th>What&rsquo;s compared</th><th>On the street</th><th>Usual for those weeks</th><th>Reading</th></tr></thead><tbody>${rows}</tbody>`;
   }
-  const shortWindow = p => ({ e116: 'late construction vs. summer', flatbush: 'since opening vs. late construction', tremont: 'since opening vs. summer' }[p.id]
-    || (p.status === 'building' ? 'during construction' : ''));
 
   function plan() {
     const pl = D.plan;
@@ -192,15 +234,16 @@
     const n = D.network, last = n[n.length - 1];
     const tc = t.series.filter(s => s.compare).map(s => s.compare);
     const fc = f.series.filter(s => s.compare).map(s => s.compare);
+    const foc = fo.series.filter(s => s.compare).map(s => s.compare);
     const items = [
       [`${D.projects.length} projects, ${num(D.projects.filter(p => p.status === 'open').length)} finished`,
         `The mayor&rsquo;s office listed ${D.projects.length} bus projects it advanced in 2026. ${cap(num(D.projects.filter(p => p.status === 'open').length))} are open, ${num(D.projects.filter(p => p.status === 'building').length)} are under construction, ${num(D.projects.filter(p => p.status === 'stalled').length)} have stalled and ${num(D.projects.filter(p => p.status === 'planned').length)} are still plans.`],
-      ['The busway works so far',
-        tc.length === 2 ? `On the Tremont Avenue busway, the Bx36 went from ${mph(tc[0].before)} to ${mph(tc[0].after)} eastbound and from ${mph(tc[1].before)} to ${mph(tc[1].after)} westbound once it took effect on Sept. 19: ${absPct(tc[0].pct)} and ${absPct(tc[1].pct)} faster than before construction, while other Bronx routes slowed slightly. It is the one finished 2026 project with a clean before-and-after reading. ${tc[1].net >= 20 && tc[0].net < 20 ? 'Westbound beat the plan&rsquo;s 20% goal; eastbound fell short of it.' : ''}` : 'Tremont Avenue&rsquo;s busway has too few readings so far.'],
-      ['Flatbush got faster at once',
-        fc.length ? `Buses on Flatbush Avenue between Livingston Street and Grand Army Plaza ran ${fc.map(c => absPct(c.pct)).join(' and ')} faster, southbound and northbound, in the weeks after the center lanes opened than in the last four weeks of construction. That compares with a torn-up street, not with Flatbush before 2026.` : ''],
+      ['The busway is beating the season',
+        tc.length === 2 ? `On the Tremont Avenue busway, the Bx36 went from ${mph(tc[0].before)} to ${mph(tc[0].after)} eastbound and from ${mph(tc[1].before)} to ${mph(tc[1].after)} westbound once it took effect on Sept. 19, compared with the summer before construction: ${pair(tc[0].pct, tc[1].pct)}. Summer is when buses run fastest${tc[0].seasonal ? `; in 2023&ndash;25, buses on this part of Tremont were usually ${pair(tc[0].seasonal.mean, tc[1].seasonal.mean)} over the same weeks` : ''}${tc[0].untouched ? `, and streets with no work this year were a median ${fs(tc[0].untouched.median)}` : ''}. ${tc.every(c => c.reading === 'faster') ? 'Both directions are faster than any of those normal swings.' : tc.some(c => c.reading === 'faster') ? `Only ${tc[0].reading === 'faster' ? 'eastbound' : 'westbound'} is faster than every normal swing.` : 'Neither direction is yet clearly beyond normal swings.'} It is the one finished 2026 project with a clean before-and-after reading.` : 'Tremont Avenue&rsquo;s busway has too few readings so far.'],
+      ['Flatbush got faster at once, from a low base',
+        fc.length ? `Buses on Flatbush Avenue between Livingston Street and Grand Army Plaza ran ${fc.map(c => absPct(c.pct)).join(' and ')} faster, southbound and northbound, in the ${num(fc[0].afterDays)} weekdays after the center lanes opened compared with the last four weeks of construction${fc[0].seasonal ? `, when buses there are usually ${pair(fc[0].seasonal.mean, fc[1] && fc[1].seasonal ? fc[1].seasonal.mean : fc[0].seasonal.mean)} over the same weeks` : ''}. The baseline is a torn-up street, so the gain overstates the improvement over Flatbush before 2026.` : ''],
       ['Most results are not in',
-        `Fordham Road, Bay Parkway and DeKalb Avenue are mid-construction; Ninth Avenue&rsquo;s finish has not been announced; 34th Street&rsquo;s busway has not started; Victory Boulevard&rsquo;s lanes were halted by a court. The plan promises performance data six to 12 months after each project is finished, and none has been published.`],
+        `Fordham Road, Bay Parkway and DeKalb Avenue are mid-construction${foc.length && ['fordham', 'baypkwy', 'dekalb'].every(id => byId(id).series.filter(x => x.compare).every(x => x.compare.reading === 'within')) ? `, and none has moved beyond normal swings. Fordham Road&rsquo;s buses are ${pair(foc[0].pct, foc[1].pct)}, eastbound and westbound, than before work began${foc[0].seasonal ? `, about what the same weeks usually bring (${pair(foc[0].seasonal.mean, foc[1].seasonal.mean)})` : ''}` : ''}. Ninth Avenue&rsquo;s finish has not been announced; 34th Street&rsquo;s busway has not started; Victory Boulevard&rsquo;s lanes were halted by a court. The plan promises performance data six to 12 months after each project is finished, and none has been published.`],
       ['The network has not moved',
         `Across every local, limited and Select Bus route, the MTA&rsquo;s average weekday speed was ${mph(last.mph)} in ${monthName(last.m)}, ${pctS(last.yoy)} from a year earlier. The plan&rsquo;s 20% goal applies to its 50 priority corridors; later city releases describe it as covering 175 routes.`],
       ['Free buses are off the table for now',
@@ -213,7 +256,8 @@
     $('method').innerHTML = `
       <p><strong>The list.</strong> The ${D.projects.length} projects the mayor&rsquo;s office listed on ${ap('2026-12-02', true)} as advanced in 2026, counting Utica and Church avenues separately and Bay Parkway with Cropsey Avenue as one. Facts about each come from the city&rsquo;s releases and the Transportation Department&rsquo;s community board presentations, linked on each project. Where the city&rsquo;s own documents disagree (riders on Flatbush and Linden, the lanes&rsquo; extent on Broadway in Queens), both figures are given. Status is as of ${ap(D.asOf, true)}; a project counts as finished only when the city said so or a news report saw it in use.</p>
       <p><strong>Speeds.</strong> The tracker records the GPS position of every bus in the MTA BusTime feed about a dozen times in each of two six-minute bursts an hour. For each project, the treated street is traced from the MTA&rsquo;s route map (GTFS) between the project&rsquo;s end points, and every position of the listed routes within 35 meters of that line counts. Two positions of the same bus 15 seconds to 3 minutes apart give a reading: distance along the street over time. Stops and lights count. Each hour from 7 a.m. to 7 p.m. gets its own speed, a day needs at least 10 of the 12 hours, and each hour counts equally. Weekdays only, leaving out holidays and days public schools were closed. The archive is complete enough to use from July 1, 2026; readings run through ${ap(D.lastDay, true)}.</p>
-      <p><strong>Comparisons.</strong> Where a project changed after July, its speed over a period before the change is set against a period after, as named on each project. The 90% range comes from resampling the days in each period 500 times; a range that crosses zero is within day-to-day noise. &ldquo;Net&rdquo; subtracts the median change, over the same days, for the borough&rsquo;s other local, limited and Select Bus routes in the tracker (whole-route, whole-day speeds). Construction-period comparisons describe a street mid-project, not a result.</p>
+      <p><strong>Comparisons.</strong> Where a project changed after July, its speed over a period before the change is set against a period after, as named on each project. A period&rsquo;s speed is the average of its weekdays. The 90% range comes from resampling the days in each period 500 times; it captures day-to-day noise and nothing else. Comparisons during construction describe a street mid-project, not a result.</p>
+      <p><strong>Seasons.</strong> Bus speeds rise and fall through the year: buses run fastest in July and August, when schools are out and traffic is lighter, and slow down in the fall. A project measured from summer into fall would look worse than it is; one measured from a slow stretch into a fast one would look better. So each change is set against two yardsticks over the same weeks. &ldquo;Usual for those weeks&rdquo; is how the same stretch changed between the same weeks in 2023, 2024 and 2025, before any of this work, from the MTA&rsquo;s Bus Route Segment Speeds (data.ny.gov 58t6-89vi and kufs-yh3x), weekdays 7 a.m. to 7 p.m., with each period&rsquo;s months weighted by its weekdays. The MTA times buses only between a handful of &ldquo;timepoint&rdquo; stops per route, often a mile or more apart, so its segment usually extends beyond the project; each project names the stretch used. &ldquo;Untouched streets&rdquo; are the other corridors on this page where nothing was built, opened or under way during either period, measured with the same GPS method over the same days; they show how much an ordinary street moved this year. The reading is &ldquo;faster than normal swings&rdquo; only when the low end of the street&rsquo;s 90% range is above every one of those values (each earlier year, each untouched street), &ldquo;slower&rdquo; when the high end is below every one, and &ldquo;within normal swings&rdquo; otherwise. That is a deliberately strict test: a real but modest gain can read as within normal swings until more weeks are in.</p>
       <p><strong>Corridors measured.</strong> ${D.projects.flatMap(p => (p.series || []).filter(s => s.dir === 'fwd').map(s => `${esc(p.name)}: ${esc(s.label.replace(/^(North|South|East|West)bound, /, ''))} (${s.miles.toFixed(2)} mi)`)).join('; ')}. Sixth Avenue&rsquo;s line starts at Grand Street, a block north of Watts; Bay Parkway&rsquo;s at McDonald Avenue; Linden Boulevard&rsquo;s ends at 79th Street, near Conduit Avenue.</p>
       <p><strong>Earlier projects and the network.</strong> Earlier projects come from the MTA&rsquo;s Bus Route Segment Speeds (data.ny.gov 58t6-89vi and kufs-yh3x), as described on <a href="flatbush.html">Up and Down</a>. Network speeds come from MTA Bus Speeds (<a href="https://data.ny.gov/d/r6db-kkzj" target="_blank" rel="noopener">r6db-kkzj</a>).</p>
       <p><strong>Files.</strong> <a href="data/spotlight/lanes.json">lanes.json</a> holds every number on this page. The scripts and the project list with its sources are in <a href="https://github.com/joshgreenman1973/experiments/tree/main/nyc-bus-tracker/scripts/lanes" target="_blank" rel="noopener">scripts/lanes</a>.</p>`;
@@ -227,7 +271,7 @@
   addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (D) charts(); }, 150); });
   BC.caution();
 
-  fetch('data/spotlight/lanes.json?v=2').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  fetch('data/spotlight/lanes.json?v=6').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
     D = d;
     $('edition').innerHTML = `City documents read <b>${ap(D.asOf, true)}</b>. Speeds through <b>${ap(D.lastDay, true)}</b>; MTA network speeds through <b>${monthName(D.network[D.network.length - 1].m)}</b>.`;
     render();
