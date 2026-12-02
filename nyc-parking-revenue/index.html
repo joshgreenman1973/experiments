@@ -1113,8 +1113,10 @@
   input[type="range"]::-moz-range-track { background: transparent; height: 4px; }
 
   /* The answer is the big number: set each model's total in large Gascogne. */
-  .slider-label { gap: 12px; }
-  .slider-label .val { white-space: nowrap; text-align: right; }
+  .slider-label { gap: 4px 12px; flex-wrap: wrap; }
+  .slider-label > span:first-child { flex: 1 1 13em; }
+  .slider-label .val { white-space: nowrap; text-align: right; margin-left: auto; }
+  .scenario-card, .det-cols > * { min-width: 0; }
   .result-row { gap: 12px; }
   .result-row .rv { white-space: nowrap; }
   .result-row.total { align-items: center; }
@@ -1133,6 +1135,40 @@
     letter-spacing: 0;
     vertical-align: 0.2em;
     margin-right: 0.06em;
+  }
+
+  /* CURB STRIP: a row of 20 parked cars that redraws what the sliders say.
+     Curb paint follows the meter map (chartreuse = free curb, orange =
+     meters); a round orange head is a meter, a square blue sign a permit
+     zone. Purely illustrative: built by renderCurb(), no figures involved. */
+  .curb-strip { margin: 14px 0 6px; container-type: inline-size; }
+  .curb-strip svg { display: inline-block; vertical-align: top; width: 50%; height: auto; overflow: visible; }
+  @container (max-width: 440px) {
+    .curb-strip svg { display: block; width: 100%; }
+    .curb-strip svg + svg { margin-top: 6px; }
+  }
+  .curb-strip .car { fill: var(--surface); stroke: var(--border); stroke-width: 1; stroke-linejoin: round; }
+  .curb-strip .wheel { fill: var(--border); }
+  .curb-strip .paint { fill: #b8c233; transition: fill 200ms ease; }
+  .curb-strip .is-meter .paint { fill: var(--accent); }
+  .curb-strip .is-permit .paint { fill: var(--cerulean); }
+  .curb-strip .post {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transform: scaleY(0);
+    transition: transform 220ms cubic-bezier(.3, 1.4, .6, 1);
+    transition-delay: var(--d, 0ms);
+  }
+  .curb-strip .post line { stroke: var(--border); stroke-width: 1; }
+  .curb-strip .meter .head { fill: var(--accent); stroke: var(--border); stroke-width: 1; }
+  .curb-strip .sign .head { fill: var(--cerulean); stroke: var(--border); stroke-width: 1; }
+  .curb-strip .is-meter .meter, .curb-strip .is-permit .sign { transform: scaleY(1); }
+  .curb-note { font-size: 11px; color: var(--text-muted); line-height: 1.5; margin-bottom: 14px; }
+  .curb-key { display: inline-block; width: 8px; height: 8px; border: 1px solid var(--border); vertical-align: -0.5px; margin-right: 2px; }
+  .curb-key--meter { background: var(--accent); border-radius: 50%; }
+  .curb-key--permit { background: var(--cerulean); }
+  @media (prefers-reduced-motion: reduce) {
+    .curb-strip .post, .curb-strip .paint { transition: none; }
   }
 
   /* Keyboard focus. The sliders had outline:none and no replacement. */
@@ -1364,6 +1400,9 @@
               </div>
               <input type="range" id="quick-pct" min="10" max="100" step="5" value="100">
             </div>
+
+            <div class="curb-strip" id="quick-curb" aria-hidden="true"></div>
+            <div class="curb-note">Each car stands for 5% of the free curb. A meter goes up for every share that is charged.</div>
           </div>
 
           <div class="result-box" style="margin-top:0;">
@@ -1409,6 +1448,8 @@
             </div>
             <input type="range" id="det-split" min="0" max="100" step="5" value="25">
           </div>
+          <div class="curb-strip" id="det-curb" aria-hidden="true"></div>
+          <div class="curb-note">Each car stands for about 5% of parkable curb: <span class="curb-key curb-key--meter"></span> metered, <span class="curb-key curb-key--permit"></span> residential permit, no post for free.</div>
           <div id="det-alloc-readout" style="font-size:12px;color:var(--text-muted);margin-top:10px;line-height:1.5;"></div>
         </div>
 
@@ -2500,6 +2541,67 @@ document.querySelectorAll('a[data-jump]').forEach(a => {
 //     });
 //   <\/script>
 // (the "<\/" escapes are only for the inline comment; copy them as "</" when you paste.)
+// CURB STRIP: 20 parked cars that redraw what the allocation sliders say.
+// Illustration only: it reads slider positions and touches no figures.
+const CURB_STALLS = 20;
+const CAR_PATH = 'M3,21 L3,17 Q3,15.5 5,15 L9,14.4 L12.5,10.8 Q13.3,10 14.5,10 L20.5,10 Q21.8,10 22.6,11 L25,14.2 Q27.5,14.7 27.8,16.5 L28,21 Z';
+function renderCurb(el, kinds) {
+  if (!el) return;
+  if (!el._stalls) {
+    // Two blocks of 10 cars: side by side they read as one curb; where the
+    // strip is narrow they stack (see the container query in the CSS).
+    const NS = 'http://www.w3.org/2000/svg';
+    const PER = CURB_STALLS / 2;
+    for (let b = 0; b < 2; b++) {
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${PER * 30} 28`);
+    svg.setAttribute('focusable', 'false');
+    let html = '';
+    for (let j = 0; j < PER; j++) {
+      const i = b * PER + j;
+      html += `<g class="stall" transform="translate(${j * 30} 0)">
+        <rect class="paint" x="0.5" y="24.5" width="29" height="3"/>
+        <g class="post meter" style="--d:${i * 14}ms"><line x1="1" y1="23" x2="1" y2="7"/><circle class="head" cx="1" cy="5.4" r="2.5"/></g>
+        <g class="post sign" style="--d:${i * 14}ms"><line x1="1" y1="23" x2="1" y2="7"/><rect class="head" x="-1.6" y="2" width="5.2" height="5.2"/></g>
+        <path class="car" d="${CAR_PATH}"/>
+        <circle class="wheel" cx="8" cy="21.2" r="2.1"/><circle class="wheel" cx="23" cy="21.2" r="2.1"/>
+      </g>`;
+    }
+    html += `<line x1="0" y1="23.6" x2="${PER * 30}" y2="23.6" stroke="var(--border)" stroke-width="1"/>`;
+    svg.innerHTML = html;
+    el.appendChild(svg);
+    }
+    el._stalls = [...el.querySelectorAll('.stall')];
+  }
+  el._stalls.forEach((g, i) => {
+    g.setAttribute('class', 'stall' + (kinds[i] === 'meter' ? ' is-meter' : kinds[i] === 'permit' ? ' is-permit' : ''));
+  });
+}
+function updateCurbs() {
+  const pct = +document.getElementById('quick-pct').value;
+  const charged = Math.round(CURB_STALLS * pct / 100);
+  renderCurb(document.getElementById('quick-curb'),
+    Array.from({ length: CURB_STALLS }, (_, i) => i < charged ? 'meter' : 'free'));
+
+  const freeN = Math.round(CURB_STALLS * +document.getElementById('det-free').value / 100);
+  const meterN = Math.round((CURB_STALLS - freeN) * +document.getElementById('det-split').value / 100);
+  renderCurb(document.getElementById('det-curb'),
+    Array.from({ length: CURB_STALLS }, (_, i) => i < meterN ? 'meter' : i < CURB_STALLS - freeN ? 'permit' : 'free'));
+}
+['quick-pct', 'det-free', 'det-split'].forEach(id => document.getElementById(id).addEventListener('input', updateCurbs));
+// Draw with every post down, then raise them the first time a strip scrolls
+// into view, so the meters go up along the block as the reader arrives.
+renderCurb(document.getElementById('quick-curb'), []);
+renderCurb(document.getElementById('det-curb'), []);
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting)) { updateCurbs(); io.disconnect(); }
+  }, { threshold: 0.6 });
+  document.querySelectorAll('.curb-strip').forEach(s => io.observe(s));
+} else {
+  updateCurbs();
+}
+
 // APPROXIMATE FIGURES: Gascogne draws its tilde up at cap height, so "~1M"
 // in the big serif numerals read as a floating mark. Set the tilde of any
 // serif figure in Halyard instead (see .approx in the CSS).
