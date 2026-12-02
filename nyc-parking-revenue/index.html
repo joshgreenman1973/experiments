@@ -1124,6 +1124,17 @@
     .result-row.total .rv { font-size: 32px; }
   }
 
+  /* "About" tilde on serif figures, set in Halyard and centered on the
+     numerals (Gascogne's own tilde sits at cap height). Added by fixApprox(). */
+  .approx {
+    font-family: var(--font-sans);
+    font-weight: 300;
+    font-size: 0.7em;
+    letter-spacing: 0;
+    vertical-align: 0.2em;
+    margin-right: 0.06em;
+  }
+
   /* Keyboard focus. The sliders had outline:none and no replacement. */
   input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--cerulean); }
   input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--cerulean); }
@@ -1859,6 +1870,7 @@ async function loadStreets() {
     if (estEl) {
       // Show in millions, one decimal.
       estEl.textContent = '~' + (estFreeSpaces / 1e6).toFixed(1) + 'M';
+      fixApprox(estEl);
     }
 
     streetLayer = L.geoJSON(geojson, {
@@ -2488,6 +2500,32 @@ document.querySelectorAll('a[data-jump]').forEach(a => {
 //     });
 //   <\/script>
 // (the "<\/" escapes are only for the inline comment; copy them as "</" when you paste.)
+// APPROXIMATE FIGURES: Gascogne draws its tilde up at cap height, so "~1M"
+// in the big serif numerals read as a floating mark. Set the tilde of any
+// serif figure in Halyard instead (see .approx in the CSS).
+function fixApprox(root) {
+  const walker = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT);
+  const hits = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!/^\s*~(?=[\d$])/.test(n.nodeValue)) continue;
+    const el = n.parentElement;
+    if (!el || el.classList.contains('approx')) continue;
+    if (!/Gascogne/i.test(getComputedStyle(el).fontFamily)) continue;
+    hits.push(n);
+  }
+  hits.forEach(n => {
+    const i = n.nodeValue.indexOf('~');
+    const rest = n.splitText(i);
+    rest.nodeValue = rest.nodeValue.slice(1);
+    const span = document.createElement('span');
+    span.className = 'approx';
+    span.setAttribute('aria-label', 'about');
+    span.textContent = '~';
+    rest.parentNode.insertBefore(span, rest);
+  });
+}
+fixApprox();
+
 const IS_EMBED = new URLSearchParams(location.search).has('embed');
 
 // SLIDER ACCESSIBILITY: give each range input a spoken name (its visible
