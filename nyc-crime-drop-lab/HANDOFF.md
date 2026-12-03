@@ -161,6 +161,10 @@ Needs `pandas`, `numpy`, `scipy`, `pysyncon`, `azcausal` (all pip-installed for 
 
 Re-extracted all 23 NCHS years with gun and age 15 to 24 counts (national gun homicide totals from the extraction: 18,253 in 1993, 10,801 in 2000). New York City gun killings 797 (1985) to 1,629 (1991) to 393 (1998); non-gun 591 (1986) to 520 (1991) to 262 (1998). Gun twin gap 48% to 57%, rank 1 to 2 of 51; non-gun 9% to 19%, rank 11 to 18; ages 15 to 24, 40% to 49%, rank 3 to 6. Page section `#weapon`, chart f5.
 
+## Public health and political science review (December 3, 2026)
+
+Added: start-year scan (`start_scan.py`), coding checks (`coding_checks.py`, with re-extracted undetermined, unspecified, suicide and firearm-suicide counts), the gun/non-gun split on the 22 cities of 500,000+, and page copy on the treatment bundle, Safe Streets hiring straddling 1994, CompStat diffusion to comparison cities (Weisburd et al. 2004: 32.6% of departments with 100+ officers implemented, 25.6% planning, 1999-2000 survey), the page's scope (ends 2001; stop-and-frisk peak 685,724 in 2011; Floyd 2013), costs not measured, precinct-level designs, Blumstein 1995, Fagan, Wilkinson and Davies 2007, Harris et al. 2002 on trauma care.
+
 ## Still open
 
 1. Property crime and annual police counts (original to-do 7). Needs Jacob Kaplan's "offenses known" and LEOKA files from openICPSR, which require a login. With them: a property-crime replication and a police-per-resident synthetic control.
@@ -174,3 +178,7 @@ Re-extracted all 23 NCHS years with gun and age 15 to 24 counts (national gun ho
 9. Penalized synthetic control (Abadie and L'Hour, 2021), which discourages twins that average very different cities.
 10. Data on New York City-specific explanations the twin can't separate: immigration, incarceration and local economic change.
 11. Replace the crack pool with one built from Fryer, Heaton, Levitt and Murphy's city crack index (1980 to 2000). The public PDF truncates city names to the first word; the full-name file (or the authors' code) is needed to match cities such as San Francisco, San Diego, San Jose and San Antonio. Then rerun spec_curve.py and page_data_v2.py.
+12. Age-specific population denominators for the 15 to 24 split (census 1980, 1990, 2000 by place).
+13. Nonfatal gunshot injuries from New York State hospital discharge data, to separate fewer shootings from lower lethality.
+14. Cocaine-related deaths by city from the same NCHS files as a direct crack measure (coding differs across the ICD-9/ICD-10 break).
+15. The cause of New York City's 1989 shift from undetermined-intent deaths to suicides.

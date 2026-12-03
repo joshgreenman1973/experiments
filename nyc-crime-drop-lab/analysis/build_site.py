@@ -131,10 +131,29 @@ rk = lambda c: (min(spl[f'{c}|{t}|{m}']['rank'] for t in (1991, 1994) for m, _ i
 assert rng('gun') == (48, 57) and rk('gun') == (1, 2), (rng('gun'), rk('gun'))
 assert rng('nongun') == (9, 19) and rk('nongun') == (11, 18), (rng('nongun'), rk('nongun'))
 assert rng('age15_24') == (40, 49) and rk('age15_24') == (3, 6), (rng('age15_24'), rk('age15_24'))
-assert all(spl[k]['n'] == 51 for k in spl)
+assert all(spl[k]['n'] == (22 if k.startswith('big|') else 51) for k in spl)
 excl = lambda c: sum(interval(spl[f'{c}|{t}|{m}'])[1] <= -0.5 for t in (1991, 1994) for m, _ in METHOD)
 assert (excl('gun'), excl('nongun')) == (2, 0), (excl('gun'), excl('nongun'))
-assert min(spl[k]['ci_mean_inv'][0] for k in spl) >= -1.5 and round(logpct(-1.5)) == -78
+assert min(spl[k]['ci_mean_inv'][0] for k in spl if not k.startswith('big|')) >= -1.5 and round(logpct(-1.5)) == -78
+
+# 500,000+ cities, gun share, coding checks (coding_checks.py)
+big = lambda c, f: f(spl[f'big|{c}|{t}|{m}'][x] for t in (1991, 1994) for m, _ in METHOD for x in ('pct',))
+bigr = lambda c: (min(spl[f'big|{c}|{t}|{m}']['rank'] for t in (1991, 1994) for m, _ in METHOD), max(spl[f'big|{c}|{t}|{m}']['rank'] for t in (1991, 1994) for m, _ in METHOD))
+assert big('nongun', min) < 0 < big('nongun', max) and (r0(big('nongun', min)), r0(big('nongun', max))) == (6, 9), (big('nongun', min), big('nongun', max))
+assert bigr('nongun') == (8, 17) and bigr('gun') == (1, 3), (bigr('nongun'), bigr('gun'))
+assert round(100 * nys.gun[1990] / nys.hom[1990]) == 72
+cc = json.loads(rd('analysis/results/coding_checks.json'))
+assert cc['undetermined_1990_2001'] == [61, 111] and cc['unspec_1990_2001'] == [28, 69] and cc['undetermined_1979_1988'] == [239, 570]
+assert cc['suicide_1987_1989'] == [197, 547] and (round(cc['decline_with_undetermined']), round(cc['decline_1990_1998'])) == (67, 70)
+f = cc['fss']; assert (round(100 * f['nyc_early']), round(100 * f['nyc_late']), f['nyc_rank_of_fall'], f['n']) == (23, 19, 13, 55)
+
+# start-year scan (start_scan.py)
+ss = json.loads(rd('analysis/results/start_scan.json'))
+first5 = lambda k: next(r['t0'] for r in ss[k] if r['rank'] <= 5)
+assert [first5(f'{k}|{m}') for k in ('vio', 'rob', 'hom', 'cdc') for m in ('scm', 'sdid')] == [1990, 1990, 1991, 1991, 1991, 1993, 1993, 1993]
+w90 = {k: sorted(r['rank'] for m in ('scm', 'sdid') for r in ss[f'{k}|{m}'] if r['t0'] == 1990) for k in ('vio', 'rob', 'hom')}
+assert w90 == {'vio': [5, 5], 'rob': [7, 9], 'hom': [15, 25]}, w90
+assert all(r['n'] == 54 for k in ('hom', 'rob', 'vio') for m in ('scm', 'sdid') for r in ss[f'{k}|{m}'])
 
 # ---- assemble ---------------------------------------------------------------
 html = rd('site_template.html')

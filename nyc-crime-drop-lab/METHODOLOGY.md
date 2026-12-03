@@ -101,6 +101,7 @@ These were run in an earlier offline session. Their results are quoted on the pa
 
 ```
 python3 analysis/baseline.py
+# then: python3 analysis/cdc_concat.py; python3 analysis/cdc_split.py; python3 analysis/run_cdc_split.py; python3 analysis/coding_checks.py; python3 analysis/start_scan.py (about 18 minutes)
 seq 1979 2001 | xargs -P 6 -I{} sh -c 'curl -s https://data.nber.org/mortality/{}/mort{}.csv.zip | funzip | python3 analysis/cdc_extract.py {} > data/cdc/agg_{}.csv'
 python3 analysis/cdc_concat.py
 curl -s -o data/cdc/places2k.zip https://www2.census.gov/geo/docs/maps-data/data/gazetteer/places2k.zip && unzip -o -q data/cdc/places2k.zip -d data/cdc/
@@ -127,3 +128,18 @@ The "crack by 1986" pool comes from a published list of cities. Fryer, Heaton, L
 `cdc_extract.py` also counts, for each state, county and city of residence, homicides with a gun (ICD-9 E965.0 to E965.4, stored 9650 to 9654, through 1998; ICD-10 X93 to X95 from 1999) and homicides of victims aged 15 to 24 (NCHS 12-group age recode 04). Re-extracting all 23 years left every earlier column identical. `cdc_split.py` sums the new counts over the same records that `cdc_cities.py` linked to each city and year, and stops unless each city-year's all-cause deaths and homicides match `city_homicides_1979_2001.csv` exactly; all 1,357 do. Output: `data/cdc/city_homicides_split_1979_2001.csv`.
 
 `run_cdc_split.py` fits the death-certificate main specification (51 cities, 1979 fit start, smoothed populations) separately to gun, non-gun and ages 15 to 24 homicide rates, with in-space placebos and test-inversion intervals. Results: `analysis/results/cdc_split_results.json`. Gun homicide: New York City 48% to 57% below its twin, rank 1 or 2 of 51; non-gun: 9% to 19%, rank 11 to 18; ages 15 to 24: 40% to 49%, rank 3 to 6. Two of six gun intervals and none of six non-gun intervals exclude zero. Rates for ages 15 to 24 are per resident of all ages because the panel has no population by age. The interval search runs from -1.5 log points (-78%), so a lower bound of -78% means the interval reaches the edge of the grid.
+
+Among the 22 cities of 500,000 or more (keys `big|...` in the same results file), the gun gap is 42% to 47% (rank 1 to 3) and the non-gun gap -6% to +9% (rank 8 to 17), so the non-gun result is not an artifact of small-city noise. The gun and non-gun gaps decompose the total homicide gap rather than test it again (guns were 72% of New York City's homicides in 1990). These splits were run after the main estimates.
+
+## Coding checks (`analysis/coding_checks.py`)
+
+`cdc_extract.py` also counts homicides by unspecified means (ICD-9 E968.9, ICD-10 Y09), deaths of undetermined intent (ICD-9 E980-E989, ICD-10 Y10-Y34), suicides (ICD-9 E950-E959, ICD-10 X60-X84, Y87.0) and firearm suicides (ICD-9 E955.0-E955.4, ICD-10 X72-X74); `cdc_split.py` carries them through the same city links. Results in `analysis/results/coding_checks.json`:
+
+- New York City deaths of undetermined intent, 1990 to 2001: 61 to 111 a year, no rise as homicides fell. Counting every one in 1990 and 1998 as a homicide changes the 1990-98 decline from 70% to 67%.
+- Homicides by unspecified means, 1990 to 2001: 28 to 69 a year.
+- Firearm share of suicides (Azrael, Cook and Miller, https://www.nber.org/papers/w8570, validated mainly for states and large counties): New York City 23% (1989-91) to 19% (1999-2001); its relative fall ranks 13th of 55 cities.
+- The files show a shift in New York City around 1989: undetermined-intent deaths ran 239 to 570 a year in 1979-88, and suicides rose from 197 in 1987 to 547 in 1989. Homicide counts show no break. The cause of the shift was not found.
+
+## Start-year scan (`analysis/start_scan.py`)
+
+For each start year from 1987 to 1997, twins for New York City and every placebo city are fitted from 1975 (1979 for death certificates) through the year before, and the gap is averaged over the start year and the next three, so every start year is judged on a four-year window. Synthetic control and synthetic difference-in-differences. New York City first ranks in the top five of 54 for windows starting in 1990 (violent crime), 1991 (robbery) and 1991 or 1993 (homicide; 1993 on death certificates). The 1990-93 window ranks 5th for violent crime, 7th to 9th for robbery and 15th to 25th for homicide. Results: `analysis/results/start_scan.json`.
