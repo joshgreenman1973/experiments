@@ -75,6 +75,36 @@ ch = next(c for c in D['cities'] if c['n'] == 'Chicago')
 assert [round(ch['vio'][yi(y)] / ch['pop'][yi(y)] * 1e5) for y in (1982, 1984)] == [877, 2011]
 assert (ch['hom'][yi(1982)], ch['hom'][yi(1984)]) == (668, 741)
 
+# 1994 start: 7 of 9 intervals reach zero; 1991: 6 of 9 exclude it
+his94 = [interval(main[f'250k|{o}|1994|{m}'])[1] for o in CRIME for m, _ in METHOD]
+his91 = [interval(main[f'250k|{o}|1991|{m}'])[1] for o in CRIME for m, _ in METHOD]
+assert sum(h > -0.5 for h in his94) == 7 and sum(h <= -0.5 for h in his91) == 6, (his94, his91)
+# peak-aligned placebo test and leave-two-out (analysis/peak_pairs.py)
+pp = json.loads(rd('analysis/results/peak_pairs.json'))
+pa = pp['peak_aligned'].values()
+assert {v['rank'] for v in pa} <= {2, 3, 4} and min(v['rank'] for v in pa) == 2 and max(v['rank'] for v in pa) == 4
+assert (min(r0(v['median_other_pct']) for v in pa), max(r0(v['median_other_pct']) for v in pa)) == (1, 12)
+assert (min(r0(v['nyc_pct']) for v in pa), max(r0(v['nyc_pct']) for v in pa)) == (32, 38)
+assert {t[0] for t in pp['peak_aligned']['hom|scm']['top'][:2]} == {'Houston', 'Dallas'}
+lt = pp['leave_two_out']
+assert min(r0(v['max_pct']) for v in lt.values()) == 24
+h91 = lt['hom|1991|scm']; h94 = lt['hom|1994|scm']
+assert (r0(h91['base_pct']), r0(h91['without_new_orleans_dc_pct']), round(100 * h91['weight_new_orleans_dc'])) == (47, 29, 33)
+assert h91['closest_pair'] == ['New Orleans', 'Washington, D.C.']
+assert (r0(h94['max_pct']), r0(h94['min_pct'])) == (35, 46)
+rate = lambda c, y: c['hom'][yi(y)] / c['pop'][yi(y)] * 1e5
+city = lambda n: next(c for c in D['cities'] if c['n'] == n)
+assert [round(100 * (1 - rate(city(n), 1993) / rate(city(n), 1990))) for n in ('Houston', 'Dallas', 'New York City')] == [26, 32, 14]
+assert [round(rate(city(n), 1990)) for n in ('Virginia Beach, Va.', 'Washington, D.C.', 'New York City')] == [4, 78, 31]
+for n, y in (('New Orleans', 1994), ('Washington, D.C.', 1991), ('New York City', 1990)):
+    assert max(range(1985, 1998), key=lambda t: rate(city(n), t)) == y, n
+
+# police headcount's share of the 1994 homicide gap at three elasticities; foreign-born share in 1990
+g94 = main['250k|hom|1994|scm']['tau']; pol = math.log(1.135 / 1.048)
+assert abs(main['250k|hom|1994|scm']['pct'] + 38.6) < 0.05 and abs(math.log(1 - 0.386) - g94) < 0.002
+assert [round(100 * e * pol / g94) for e in (-0.5, -0.67, -0.84)] == [8, 11, 14]
+assert round(100 * 2082931 / 7322564) == 28
+
 # ---- assemble ---------------------------------------------------------------
 html = rd('site_template.html')
 subs = {'__MAINTABLE__': main_table, '__CDCTABLE__': cdc_table,

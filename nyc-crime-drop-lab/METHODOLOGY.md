@@ -25,7 +25,7 @@ How far did New York City's homicide, robbery and violent crime rates fall below
 - Excluded: county police departments, the national total, and Louisville (its department merged with the county's in 2003). That leaves 58 cities; 54 had 250,000 or more residents in 1990.
 - City-years with fewer than 12 months of reports are filled by straight-line interpolation in the chosen scale. The page lists them under "Data notes."
 - Population smoothing (on by default): the FBI's 1991 to 1999 populations are replaced with a straight line between the 1990 and 2000 counts, because the estimates carried forward from the 1990 census ran low for fast-growing cities. New York City: 7,429,263 estimated for 1999; 8,008,278 counted in 2000.
-- Main settings: cities of 250,000 or more, 1975 to 2001, logs, smoothed populations, comparison starting in 1991 or in 1994.
+- Main settings: cities of 250,000 or more, 1975 to 2001, logs, smoothed populations, comparison starting in 1991 or in 1994. The page's headline uses the 1994 start. The 1991 start begins the year after New York City's crime peaked and depends more on which cities make up the twin (see the two checks below).
 
 ## Estimators
 
@@ -45,6 +45,11 @@ Code: `analysis/est.py` (Python, SciPy SLSQP) and `analysis/est_browser.js` (the
 - Synthetic difference-in-differences also gets the placebo standard-error interval from Arkhangelsky and co-authors.
 - Multiple testing: Holm's adjustment across 3 crimes x 2 start years cannot go below 6/54 = 0.111. The joint test takes each city's worst rank across the six tests; p is the share of cities whose worst rank is at least as good as New York City's. (`analysis/joint_test.py`)
 
+## Start year and comparison cities (`analysis/peak_pairs.py`)
+
+- Peak-aligned placebo test. A comparison that starts in 1991 starts at New York City's peak, which can produce a gap by itself. Every city, New York City included, is compared from the year after its own peak: the year with the highest three-year centred average of the log rate between 1985 and 1995. The twin is fitted from 1975 through the peak year from every other city of 250,000 or more (New York City is left out of the other cities' twins), and the gap is averaged over the eight years from the start. Cities are ranked on that average. Result: other cities fall a median of 1% to 12% below their twins; New York City falls 32% to 38% below and ranks 2nd to 4th of 54, across 3 crimes and 3 estimators.
+- Leave-two-out. For each of the 18 main estimates, every pair of cities carrying 2% or more of New York City's twin is left out together and the twin refitted. All 18 gaps stay at least 24% below zero. The largest change is homicide from 1991 under synthetic control: New Orleans and Washington, D.C., carry 33% of that twin, their homicide rates peaked in 1994 and 1991, and without them the gap moves from -47% to -29%. From 1994 the same estimate stays between -35% and -46% for every pair.
+
 ## Death-certificate homicides
 
 - One record per death. `analysis/cdc_extract.py` streams each year's file and keeps only tallies of deaths and homicides by state, county and city of residence. Foreign residents are dropped.
@@ -60,7 +65,7 @@ Code: `analysis/est.py` (Python, SciPy SLSQP) and `analysis/est_browser.js` (the
 
 - New York City: 32,451 officers / 7,322,564 residents in 1990 = 443 per 100,000; 40,280 / 8,008,278 in 2000 = 503; a rise of 13.5%.
 - Other cities of 250,000 or more: (130,242 - 32,451) / (45.0 million - 7.32 million) = 260 per 100,000 in 1990; (152,858 - 40,280) / (49.4 million - 8.01 million) = 272 in 2000; a rise of about 4.8%. The bureau's 1990 figures combine New York City's transit and housing police with the police department.
-- Share of a gap explained by a cause = elasticity x ln((1 + change in New York City) / (1 + change elsewhere)), divided by the log gap. At -0.5 this is 6% of the main homicide gap; at -0.84, 11%.
+- Share of a gap explained by a cause = elasticity x ln((1 + change in New York City) / (1 + change elsewhere)), divided by the log gap. Against the homicide gap from 1994 (synthetic control, -38.6%), this is 8% at -0.5 (Chalfin and McCrary's -0.47 for crime weighted by cost, rounded), 11% at -0.67 (their murder estimate) and 14% at -0.84 (Evans and Owens's murder estimate, as tabulated by Chalfin and McCrary). Levitt's 45% growth in the police force from 1991 to 2001 is a count of officers; the page uses officers per resident, with the transit and housing police in both years.
 - Assumptions: elasticities from year-to-year studies carry over to a decade; log effects add; the remainder includes estimation error.
 
 ## Results files
@@ -72,6 +77,7 @@ Code: `analysis/est.py` (Python, SciPy SLSQP) and `analysis/est_browser.js` (the
 | `analysis/results/joint_test.json` | `analysis/joint_test.py` | Worst-rank joint test |
 | `analysis/results/sdid_check.json` | `analysis/sdid_check.py` | Comparison with azcausal and the California Proposition 99 benchmark |
 | `analysis/results/ascm.json` | `analysis/ascm.py` | Augmented synthetic control with placebos |
+| `analysis/results/peak_pairs.json` | `analysis/peak_pairs.py` | Peak-aligned placebo test; leave-two-out over the twin's cities |
 | `data/spec_curve.json` | `analysis/spec_curve.py` (writes `spec.json`; this is a copy) | 540 specifications |
 
 `analysis/build_site.py` fills the page's two results tables from these files and stops if the main figures quoted in the page's text do not match them.
@@ -82,7 +88,8 @@ These were run in an earlier offline session. Their results are quoted on the pa
 
 ## Limitations
 
-- One treated city. Rank-based p-values cannot fall below 1/54, and the 95% intervals are wide: 10 of the 18 main intervals reach zero.
+- One treated city. Rank-based p-values cannot fall below 1/54, and the 95% intervals are wide: 10 of the 18 main intervals reach zero, 7 of the 9 for the 1994 start. The comparison cities' gaps include the noise of small homicide counts, so the intervals are wider than New York City's own uncertainty.
+- Start year. The 1991 start begins at New York City's peak; part of that gap is recovery from the peak (peak-aligned test above).
 - No covariates. The twin is matched only on each crime's own history, so a local economic or demographic shift particular to New York City would sit inside the gap.
 - No property crime and no annual police counts by city in this dataset.
 - Robbery and violent crime rest on police reports. Downgrading after 1994 would exaggerate those gaps, and no independent city-level record is used to test it. Homicide is checked against death certificates.
@@ -99,9 +106,10 @@ python3 analysis/cdc_concat.py
 curl -s -o data/cdc/places2k.zip https://www2.census.gov/geo/docs/maps-data/data/gazetteer/places2k.zip && unzip -o -q data/cdc/places2k.zip -d data/cdc/
 python3 analysis/cdc_cities.py && python3 analysis/cdc_validate.py
 python3 analysis/run_cdc.py && python3 analysis/run_main.py && python3 analysis/joint_test.py
-python3 analysis/sdid_check.py && python3 analysis/ascm.py
+python3 analysis/sdid_check.py && python3 analysis/ascm.py && python3 analysis/peak_pairs.py
 python3 analysis/page_data_v2.py
 python3 analysis/build_site.py     # writes index.html from site_template.html
+python3 analysis/build_artifact.py <house.css> <out.html>   # self-contained copy for the claude.ai artifact
 ```
 
 Needs Python 3 with `pandas`, `numpy`, `scipy`, `pysyncon` and `azcausal`.
@@ -109,3 +117,7 @@ Needs Python 3 with `pandas`, `numpy`, `scipy`, `pysyncon` and `azcausal`.
 ## AI caution
 
 The question and the direction of the work are the author's. The statistical analysis, the code, the page and its text were produced by Anthropic's Claude under that direction. The risks of using AI remain, and reports of errors are welcome.
+
+## Crack pool
+
+The "crack by 1986" pool comes from a published list of cities. Fryer, Heaton, Levitt and Murphy (Economic Inquiry, 2013, https://doi.org/10.1111/j.1465-7295.2012.00506.x) built a yearly city crack index for 1980 to 2000, which would be a better basis. Their public city file cuts names to the first word ("SAN", "NEW", "ST."), so cities sharing a first word can't be matched to this panel, and the swap was not made. It is listed as open in HANDOFF.md.

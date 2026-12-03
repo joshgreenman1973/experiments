@@ -15,6 +15,16 @@ Live page: https://joshgreenman1973.github.io/experiments/nyc-crime-drop-lab/ (p
 - Removed from the folder: `page_v2.html`, `page_template.html` and `analysis/build_page_v2.py` (the claude.ai artifact build chain).
 - Gallery: `project-overrides.json` gives the project a description, the "Crime & safety" section and polish "alpha".
 
+## Page version 6 (December 3, 2026): after an economist's and a criminologist's review
+
+- Headline now uses the 1994 start (30% to 43%, 1975 to 1993 fit). The 1991 start (37% to 49%) is reported with two caveats, and the explorer opens on 1994.
+- New script `analysis/peak_pairs.py` -> `analysis/results/peak_pairs.json`:
+  - Peak-aligned placebo test: every city compared from the year after its own peak (three-year centred average of the log rate, 1985 to 1995), eight-year average gap. Other cities: median -1% to -12%. New York City: -32% to -38%, rank 2nd to 4th of 54 (3 crimes x 3 estimators). Houston and Dallas match or beat it on homicide.
+  - Leave-two-out over cities with 2% or more of the twin, all 18 main estimates: every gap stays at least 24% below zero. Homicide 1991 synthetic control: -47% -> -29% without New Orleans and Washington (33% of the twin; homicide peaks 1994 and 1991). Homicide 1994 synthetic control stays between -35% and -46%.
+- New explorer button: leave out New Orleans and Washington.
+- Objections rewritten on regression to the mean, overfitting and interpolation, the size of the uncertainty (small-count noise; one-sided p), the pre-1994 divergence (Houston and Dallas fell faster from 1990 to 1993), the reliability ranking of the three measures, and causes.
+- `analysis/build_site.py` asserts every new figure in the text.
+
 ## Page version 5 (December 2, 2026)
 
 - Explanations on hover, keyboard focus or tap: 45 definitions in one `GLOSS` table in `site_template.html`, attached to terms in the prose (dotted underline), every control, every row of the readout, the cells and headers of the main-estimates table, the readings in the robustness table and the three numbered events on the gap chart. A line under the estimator buttons always states what the selected estimator does.
@@ -155,3 +165,8 @@ Needs `pandas`, `numpy`, `scipy`, `pysyncon`, `azcausal` (all pip-installed for 
 4. Death certificates for 1975 to 1978 would lengthen the death-record pre-period from 12 years to 16 and ease the overfitting worry above. Those files use ICD-8 and a different cause-code layout; not attempted.
 5. The specification curve (540 combinations) does not include death-certificate homicide or augmented SCM.
 6. Matrix completion was not rerun on the death-certificate panel.
+7. Gun and non-gun homicide, and victims aged 15 to 24, from the death certificates (ICD-9 E965.0-E965.4; ICD-10 X93-X95). `cdc_extract.py` keeps only totals, so the extraction has to be rerun with a weapon split and an age split. Fagan, Zimring and Kim (1998) found New York City's decline concentrated in gun homicide; a twin run separately for each would show where the New York-specific gap sits.
+8. Motor vehicle theft from Jacob Kaplan's files, as a crime measure that is hard to downgrade (it is reported for insurance).
+9. Penalized synthetic control (Abadie and L'Hour, 2021), which discourages twins that average very different cities.
+10. Data on New York City-specific explanations the twin can't separate: immigration, incarceration and local economic change.
+11. Replace the crack pool with one built from Fryer, Heaton, Levitt and Murphy's city crack index (1980 to 2000). The public PDF truncates city names to the first word; the full-name file (or the authors' code) is needed to match cities such as San Francisco, San Diego, San Jose and San Antonio. Then rerun spec_curve.py and page_data_v2.py.
