@@ -157,6 +157,10 @@ python3 analysis/page_data_v2.py && python3 analysis/build_site.py   # writes in
 
 Needs `pandas`, `numpy`, `scipy`, `pysyncon`, `azcausal` (all pip-installed for the system Python 3.9 on this Mac).
 
+## Gun and non-gun homicide (December 3, 2026)
+
+Re-extracted all 23 NCHS years with gun and age 15 to 24 counts (national gun homicide totals from the extraction: 18,253 in 1993, 10,801 in 2000). New York City gun killings 797 (1985) to 1,629 (1991) to 393 (1998); non-gun 591 (1986) to 520 (1991) to 262 (1998). Gun twin gap 48% to 57%, rank 1 to 2 of 51; non-gun 9% to 19%, rank 11 to 18; ages 15 to 24, 40% to 49%, rank 3 to 6. Page section `#weapon`, chart f5.
+
 ## Still open
 
 1. Property crime and annual police counts (original to-do 7). Needs Jacob Kaplan's "offenses known" and LEOKA files from openICPSR, which require a login. With them: a property-crime replication and a police-per-resident synthetic control.
@@ -165,7 +169,7 @@ Needs `pandas`, `numpy`, `scipy`, `pysyncon`, `azcausal` (all pip-installed for 
 4. Death certificates for 1975 to 1978 would lengthen the death-record pre-period from 12 years to 16 and ease the overfitting worry above. Those files use ICD-8 and a different cause-code layout; not attempted.
 5. The specification curve (540 combinations) does not include death-certificate homicide or augmented SCM.
 6. Matrix completion was not rerun on the death-certificate panel.
-7. Gun and non-gun homicide, and victims aged 15 to 24, from the death certificates (ICD-9 E965.0-E965.4; ICD-10 X93-X95). `cdc_extract.py` keeps only totals, so the extraction has to be rerun with a weapon split and an age split. Fagan, Zimring and Kim (1998) found New York City's decline concentrated in gun homicide; a twin run separately for each would show where the New York-specific gap sits.
+7. Done Dec. 3, 2026: gun and non-gun homicide and victims aged 15 to 24 (see METHODOLOGY.md). Still open within it: an age-specific population denominator, and police-count weapon data to cross-check (Supplementary Homicide Reports).
 8. Motor vehicle theft from Jacob Kaplan's files, as a crime measure that is hard to downgrade (it is reported for insurance).
 9. Penalized synthetic control (Abadie and L'Hour, 2021), which discourages twins that average very different cities.
 10. Data on New York City-specific explanations the twin can't separate: immigration, incarceration and local economic change.

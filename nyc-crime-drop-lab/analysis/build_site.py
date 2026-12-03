@@ -47,6 +47,23 @@ cdc_table = ('<table class="h est fit"><thead><tr><th>Estimator and start year</
              '<th>Death certificates</th><th>95% interval, death certificates</th></tr></thead><tbody>'
              + ''.join(rows) + '</tbody></table>')
 
+# ---- death certificates by weapon and age (cdc_split.py, run_cdc_split.py) -----
+spl = json.loads(rd('analysis/results/cdc_split_results.json'))
+SPL = {'gun': 'With a gun', 'nongun': 'Without a gun', 'age15_24': 'Victims aged 15 to 24'}
+rows = []
+for c, lab in SPL.items():
+    for t in (1991, 1994):
+        cells = []
+        for m, _ in METHOD:
+            v = spl[f'{c}|{t}|{m}']
+            cells.append(f"<td>{pct(v['pct'])} <span>rank {v['rank']}; {interval(v)[0]}</span></td>")
+        rows.append(f"<tr><td>{lab}, from {t}</td>{''.join(cells)}</tr>")
+split_table = ('<table class="h est"><thead><tr><th>Homicides and start year</th>'
+               + ''.join(f'<th>{n}</th>' for _, n in METHOD) + '</tr></thead><tbody>' + ''.join(rows) + '</tbody></table>')
+SP = __import__('pandas').read_csv(os.path.join(ROOT, 'data/cdc/city_homicides_split_1979_2001.csv'))
+nys = SP[SP.city == 'New York City'].set_index('year').sort_index()
+split_js = json.dumps({'years': [int(y) for y in nys.index], 'gun': [int(x) for x in nys.gun], 'nongun': [int(x) for x in nys.nongun]})
+
 # ---- checks on figures quoted in the prose --------------------------------
 r0 = lambda x: int(math.floor(abs(x) + 0.5))
 assert (r0(max(pcts[1991])), r0(min(pcts[1991]))) == (37, 49), pcts[1991]
@@ -105,9 +122,23 @@ assert abs(main['250k|hom|1994|scm']['pct'] + 38.6) < 0.05 and abs(math.log(1 - 
 assert [round(100 * e * pol / g94) for e in (-0.5, -0.67, -0.84)] == [8, 11, 14]
 assert round(100 * 2082931 / 7322564) == 28
 
+# weapon and age split
+assert (nys.gun[1985], nys.gun[1991], nys.nongun[1986], nys.nongun[1991], nys.gun[1998], nys.nongun[1998]) == (797, 1629, 591, 520, 393, 262)
+assert (round(100 * (1629 - 393) / 1629), round(100 * (520 - 262) / 520)) == (76, 50)
+assert (nys.hom == nys.gun + nys.nongun).all() and nys.hom[1990] == 2167
+rng = lambda c: (r0(max(spl[f'{c}|{t}|{m}']['pct'] for t in (1991, 1994) for m, _ in METHOD)), r0(min(spl[f'{c}|{t}|{m}']['pct'] for t in (1991, 1994) for m, _ in METHOD)))
+rk = lambda c: (min(spl[f'{c}|{t}|{m}']['rank'] for t in (1991, 1994) for m, _ in METHOD), max(spl[f'{c}|{t}|{m}']['rank'] for t in (1991, 1994) for m, _ in METHOD))
+assert rng('gun') == (48, 57) and rk('gun') == (1, 2), (rng('gun'), rk('gun'))
+assert rng('nongun') == (9, 19) and rk('nongun') == (11, 18), (rng('nongun'), rk('nongun'))
+assert rng('age15_24') == (40, 49) and rk('age15_24') == (3, 6), (rng('age15_24'), rk('age15_24'))
+assert all(spl[k]['n'] == 51 for k in spl)
+excl = lambda c: sum(interval(spl[f'{c}|{t}|{m}'])[1] <= -0.5 for t in (1991, 1994) for m, _ in METHOD)
+assert (excl('gun'), excl('nongun')) == (2, 0), (excl('gun'), excl('nongun'))
+assert min(spl[k]['ci_mean_inv'][0] for k in spl) >= -1.5 and round(logpct(-1.5)) == -78
+
 # ---- assemble ---------------------------------------------------------------
 html = rd('site_template.html')
-subs = {'__MAINTABLE__': main_table, '__CDCTABLE__': cdc_table,
+subs = {'__MAINTABLE__': main_table, '__CDCTABLE__': cdc_table, '__SPLITTABLE__': split_table, '__SPLIT__': split_js,
         '__DATA__': rd('data/crime_data_v2.json').strip(), '__SPEC__': rd('data/spec_curve.json').strip(),
         '__EST__': rd('analysis/est_browser.js').rstrip()}
 for k, v in subs.items():
