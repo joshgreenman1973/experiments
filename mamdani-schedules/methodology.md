@@ -78,6 +78,26 @@ The page's pattern charts are computed in the browser from the same data.
 
 A gap in a row means no entry by that name was printed that day, not necessarily that a meeting was skipped.
 
+## Places
+
+The page's section on where the mayor spends his time reads each entry's place from its details line, the text under the title that Outlook fills from the meeting's location and attendee list. The rules are in [`tools/places.py`](tools/places.py).
+
+- The mayor's name, attendee names and the words "Microsoft Teams Meeting" are not places and are dropped first, including versions cut off at the edge of the box.
+- An entry naming any City Hall room, or City Hall itself, counts as City Hall. Rooms are grouped as the calendar names them ("COW," a City Hall room the calendar never spells out, is left as written).
+- An entry naming Gracie Mansion or its address counts as Gracie Mansion.
+- Any other place text counts as elsewhere.
+- An entry with no place text counts as a Teams or Zoom meeting if its title or details say so, as a call if its title says call, and otherwise as having no place. Most entries with no place are travel or private appointments; many others are meetings that were probably at City Hall but don't say so. They are not assigned a place.
+
+Every distinct place outside City Hall and Gracie Mansion (252 strings of text) was looked up with NYC City Planning's [GeoSearch](https://geosearch.planninglabs.nyc/) geocoder by [`tools/geocode.py`](tools/geocode.py), which saves the results in [`places.json`](places.json). Where the text included an address, the address was looked up; otherwise the venue name. Each result was then checked by hand against the calendar's text: the house number, the street and the borough implied by the ZIP code. Checking found the geocoder had put about 20 places in the wrong spot, often a venue with a similar name in another borough; those were looked up again by their street address, and the corrections are listed in the script. GeoSearch does not read street corners, so 19 intersections were placed where the two streets meet in the city's street centerline file (NYC Open Data, dataset inkn-q76z). Four places whose addresses are cut off or unreadable on the page are counted as elsewhere but left off the map. Seven entries were outside the city: one day in Albany and two soccer matches at stadiums in New Jersey.
+
+Places within about 100 meters of each other are shown as one dot. Borough outlines are City Planning's borough boundaries with water excluded (NYC Open Data, dataset gthc-hcne), drawn by [`tools/boroughs.py`](tools/boroughs.py).
+
+## Links to the transcripts archive
+
+Calendar entries are linked to items in the [mayor's transcripts archive](https://joshgreenman1973.github.io/nyc-mamdani-transcripts/), which collects the city's official transcripts, the mayor's YouTube videos and other recordings. The archive had 210 transcripts, speeches, media appearances, videos and NYPD crime briefings dated March 1 to June 30, 2026. Each was compared with the calendar for the same date, using the item's title and, where the title was not enough, its opening lines (which often say where the event was and who spoke). An item was linked only when one calendar entry was clearly the event it records; prep sessions, travel and holds were never linked. The matching was done by Claude and every proposed link was then checked by hand; one was dropped.
+
+122 items are linked. Fourteen rest on a single cue, mostly radio and TV interviews linked to a calendar block of interviews that day ("Press Interviews," "Call In Hits") and three videos posted the day the calendar shows them being filmed. The other 88 items have no link: most are social media clips, pre-recorded segments, or interviews taped or posted on a different day. Nine look as if the archive dates them a day after the calendar shows the event (for example, the City Winery Seder is dated March 31 in the archive and appears on the calendar on March 30); those are not linked. The links are in [`transcript-matches-reviewed.json`](transcript-matches-reviewed.json), each with the reason for the match, and [`tools/match_transcripts.py`](tools/match_transcripts.py) writes the file both sites read.
+
 ## What the calendar is not
 
 The calendar records scheduled time. Entries can be canceled, moved or run long without the page changing, and some entries are withheld or labeled only "Private Appointment."
@@ -88,4 +108,4 @@ The calendar records scheduled time. Entries can be canceled, moved or run long 
 python3 build.py transcription
 ```
 
-This writes `data/schedules.json` (everything the page reads) and `data/entries.csv` (one row per entry).
+This writes `data/schedules.json` (everything the page reads) and `data/entries.csv` (one row per entry). It reads `places.json`; run `python3 tools/geocode.py` first if the transcription names a new place, and check what it adds.

@@ -77,6 +77,24 @@ mark{background:var(--sun);color:#111311;padding:0 1px}
 .dots .mons{position:relative;height:18px;font-size:var(--t-micro);color:var(--fg2)}
 .dots .mons span{position:absolute;top:0;white-space:nowrap}
 @media(max-width:700px){.dots .axisrow,.dots .drow{grid-template-columns:1fr}.dots .axisrow>span:first-child{display:none}}
+/* where he spends his time */
+#wbars .brow span,#rooms .brow span{width:12.5em;font-weight:500}
+#wbars .brow u,#rooms .brow u{font-family:var(--sans);font-weight:400;color:var(--fg2);font-size:15px;white-space:nowrap}
+#wbars .brow u b,#rooms .brow u b{color:var(--fg);font-weight:650}
+.wmapwrap{display:grid;grid-template-columns:minmax(0,640px) minmax(0,1fr);gap:20px 32px;align-items:start;max-width:1180px}
+@media(max-width:800px){.wmapwrap{grid-template-columns:1fr}}
+#wmap svg{display:block;width:100%;height:auto}
+#wmap .boro{fill:var(--bg2);stroke:var(--line);stroke-width:1}
+#wmap .bl{fill:var(--fg2);font:600 24px var(--sans);letter-spacing:.04em;text-transform:uppercase}
+#wmap circle.pt{fill:var(--sun);fill-opacity:.8;stroke:var(--bg);stroke-width:1;cursor:pointer}
+#wmap circle.pt:hover,#wmap circle.pt.sel{fill-opacity:1;stroke:var(--fg);stroke-width:2}
+#wmap .home rect{fill:var(--fg)}
+#wmap .home rect{stroke:var(--bg);stroke-width:2}
+#wmap .home text{fill:var(--fg);font:650 26px var(--sans);paint-order:stroke;stroke:var(--bg);stroke-width:6px}
+#wmap-read{min-height:5em}
+#wmap-read ul{list-style:none;margin:6px 0 0;padding:0;max-height:26em;overflow:auto}
+#wmap-read li{padding:3px 0;font-size:15px}
+#wmap-read a{cursor:pointer}
 .wtab td,.wtab th{font-variant-numeric:tabular-nums;white-space:nowrap}
 .wscroll{overflow-x:auto;max-width:900px}
 details.ai{margin-top:10px}
@@ -122,6 +140,21 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
     <p class="aside" id="people-aside"></p>
     <div class="dots" id="people"></div>
     <div class="readout" id="people-read">&nbsp;</div>
+  </section>
+
+  <section class="sec" aria-labelledby="h-where">
+    <h2 id="h-where">Where he spends his time</h2>
+    <p class="aside" id="where-aside"></p>
+    <div class="split">
+      <div><h4>Entries by place</h4><div id="wbars"></div></div>
+      <div><h4>Inside City Hall</h4><div id="rooms"></div>
+        <p class="aside" style="margin-top:10px" id="rooms-aside"></p></div>
+    </div>
+    <h4 style="margin-top:26px">Every stop around the city</h4>
+    <div class="wmapwrap"><div id="wmap"></div><div class="readout" id="wmap-read">&nbsp;</div></div>
+    <h4 style="margin-top:26px">Entries away from City Hall, day by day</h4>
+    <div class="dots" id="wdots"></div>
+    <div class="readout" id="wdots-read">&nbsp;</div>
   </section>
 
   <section class="sec" aria-labelledby="h-week">
@@ -172,6 +205,10 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
     <p>An entry whose bar starts at the top of the grid may have begun before 7 a.m., so it is shown as starting at "7 a.m. or earlier." An entry still running when the grid ends at 7 p.m. has no end time unless the page gives one. Three withheld evening entries on March 5, 6 and 7 sit off the five-minute grid, apparently following sunset during Ramadan, and were measured to the minute.</p>
     <h3>Checks</h3>
     <ul id="checks"></ul>
+    <h3>Where the places come from</h3>
+    <p>Each entry's place is read from the line under its title. Entries naming a City Hall room count as City Hall, and entries naming Gracie Mansion count there. Every other place was looked up with City Planning's GeoSearch geocoder and checked by hand against the calendar's text; about 20 the geocoder had put in the wrong spot were corrected, and street corners were placed from the city's street centerline file. Entries with no place text are counted as Teams or Zoom meetings or calls when they say so, and otherwise as having no place; they are not assumed to be at City Hall. The <a href="methodology.md">methodology file</a> has the rules.</p>
+    <h3>Links to the transcripts archive</h3>
+    <p>Entries for public events are linked to the transcript or video of the event in <a href="https://joshgreenman1973.github.io/nyc-mamdani-transcripts/">the mayor's transcripts archive</a>, which links back here. Of the archive's 210 transcripts, speeches, interviews, videos and NYPD briefings from March to June, 122 were matched to a calendar entry on the same day. Claude proposed the matches and each was checked by hand. Most items without a match are social media clips or interviews taped or posted on another day. The <a href="methodology.md">methodology file</a> has details.</p>
     <h3>Categories</h3>
     <p>The colors on this page are not the colors on the calendar. Each entry was put in one category by matching words in its title, using the first rule that fits:</p>
     <table class="h" id="ruletable"><thead><tr><th>Category</th><th>Title contains</th></tr></thead><tbody></tbody></table>
@@ -206,11 +243,17 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
 
 <script>
 (async function(){
-  const res = await fetch('data/schedules.json?v=20261202f');
-  const DATA = await res.json();
+  const [DATA, BOR, MATCH] = await Promise.all(['data/schedules.json?v=20261203a', 'data/boroughs.json?v=20261203a', 'data/transcript-matches.json?v=20261203a']
+    .map(u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null)));
   const DAYS = DATA.days, CATS = DATA.meta.cats, CATNAME = Object.fromEntries(CATS);
   const ALL = [];
   DAYS.forEach((d, i) => d.ev.forEach(e => { e.day = i; if (!e.t) { e.t = '(no title on the page)'; } if (!e.dup) ALL.push(e); }));
+  /* links to the transcripts archive: each match names the entry by its day, start and title */
+  const ARCH = 'https://joshgreenman1973.github.io/nyc-mamdani-transcripts/';
+  const TXLABEL = { video: 'Video', crime_briefing: 'NYPD release' };
+  const byDate = Object.fromEntries(DAYS.map((d, i) => [d.date, i]));
+  (MATCH ? MATCH.list : []).forEach(m => { const d = DAYS[byDate[m.date]]; const e = d && d.ev.find(x => x.s === m.s && x.t === m.t); if (e && !(e.tx || []).some(x => x.title === m.title && x.type === m.type)) (e.tx = e.tx || []).push(m); });  // the archive sometimes holds one transcript twice
+  const txLinks = e => (e.tx || []).map(m => `<span class="fl"><a href="${esc(m.url)}" target="_blank" rel="noopener">${TXLABEL[m.type] || 'Transcript'}: ${esc(m.title.replace(/^(Transcript|Remarks as Prepared):\s*/i, ''))} ↗</a></span>`).join('');
 
   /* ---------- formatting ---------- */
   const MONTHS = ['Jan.','Feb.','March','April','May','June','July','Aug.','Sept.','Oct.','Nov.','Dec.'];
@@ -252,7 +295,8 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
     `The ${nDays} daily pages list <b>${nEv.toLocaleString()} entries</b>. ` +
     `<b>${nPriv.toLocaleString()}</b> are blocked out only as "Private Appointment" and <b>${nTravel.toLocaleString()}</b> are travel. ` +
     `${after9 ? `On <b>${after9}</b> of the ${nDays} days something was scheduled past 9 p.m.` : ''}` +
-    `${empty ? ` ${empty === 1 ? 'One day has' : words(empty) + ' days have'} no entries at all.` : ''}`;
+    `${empty ? ` ${empty === 1 ? 'One day has' : words(empty) + ' days have'} no entries at all.` : ''}` +
+    (MATCH ? ` <b>${ALL.filter(e => e.tx).length}</b> entries link to a transcript or video of the event in <a href="${ARCH}">the mayor's transcripts archive</a>; open a day to see them.` : '');
 
   /* ---------- keys ---------- */
   const keyHTML = CATS.map(([k, n]) => `<span class="key k-${k}"><i></i>${esc(n)}</span>`).join('');
@@ -328,7 +372,8 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
   const ownEv = d => d.ev.filter(e => !e.dup);
   function seriesHits(rx, allowPrep) {
     const out = [];
-    DAYS.forEach((d, i) => ownEv(d).forEach((e, j) => { if (rx.test(e.t) && (allowPrep || !notPrep.test(e.t))) out.push({ i, e }); }));
+    const test = typeof rx === 'function' ? rx : e => rx.test(e.t);
+    DAYS.forEach((d, i) => ownEv(d).forEach((e, j) => { if (test(e) && (allowPrep || !notPrep.test(e.t))) out.push({ i, e }); }));
     return out;
   }
   function usual(hits) {
@@ -408,6 +453,71 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
       `One call is labeled weekly: “Weekly Call w/ Sen. Sanders” appears in ${wks} of the ${nWeeks} weeks, ${usual(sw)}; Sanders is named in ${all} entries in all.`;
   }
 
+  /* ---------- where he spends his time ---------- */
+  {
+    const PL = DATA.meta.places;
+    const kindOf = e => e.p === 'u' ? 'o' : e.p;   // a stop whose address is cut off is still a stop
+    const KINDS = [['h','City Hall'],['g','Gracie Mansion'],['o','Elsewhere in the city'],['a','Outside the city'],['v','Teams or Zoom'],['p','Calls'],['n','No place given']];
+    const cnt = {}, hrs = {}, dset = {};
+    KINDS.forEach(([k]) => { cnt[k] = 0; hrs[k] = 0; dset[k] = new Set(); });
+    ALL.forEach(e => { const k = kindOf(e); cnt[k]++; hrs[k] += dur(e); dset[k].add(e.day); });
+    const maxC = Math.max(...Object.values(cnt));
+    document.getElementById('wbars').innerHTML = KINDS.map(([k, n]) =>
+      `<div class="brow"><span>${n}</span><i style="width:${(cnt[k]/maxC*38).toFixed(1)}%;background:${k==='n'?'var(--fg2)':'var(--sun)'}"></i><u><b>${cnt[k].toLocaleString()}</b> · ${hours(hrs[k])} hr</u></div>`).join('');
+    const rooms = {}; ALL.filter(e => e.p === 'h').forEach(e => rooms[e.rm] = (rooms[e.rm] || 0) + 1);
+    const rl = Object.entries(rooms).sort((a, b) => (a[0].startsWith('City Hall, no') ? 1 : 0) - (b[0].startsWith('City Hall, no') ? 1 : 0) || b[1] - a[1]), maxR = rl.length ? Math.max(...rl.map(r => r[1])) : 1;
+    document.getElementById('rooms').innerHTML = rl.map(([n, c]) =>
+      `<div class="brow"><span>${esc(n)}</span><i style="width:${(c/maxR*38).toFixed(1)}%;background:var(--sun)"></i><u><b>${c}</b></u></div>`).join('');
+    document.getElementById('rooms-aside').textContent = 'Rooms as the calendar names them. “COW” is a City Hall room the calendar never spells out; FDM is the first deputy mayor.';
+    const noPlace = ALL.filter(e => e.p === 'n'), nTrav = noPlace.filter(e => e.c === 'travel').length, nPrivN = noPlace.filter(e => e.c === 'private').length;
+    const outEv = ALL.filter(e => kindOf(e) === 'o'), outPl = new Set(outEv.map(e => e.pi)), outDays = new Set(outEv.map(e => e.day));
+    const away = {}; ALL.filter(e => e.p === 'a').forEach(e => { const n = PL[e.pi].n; (away[n] = away[n] || new Set()).add(e.day); });
+    const awayTxt = Object.entries(away).sort((a, b) => b[1].size - a[1].size).map(([n, ds]) => `${n} (${[...ds].map(i => fmtDate(DAYS[i].date)).join(', ')})`);
+    const listTxt = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+    document.getElementById('where-aside').innerHTML =
+      `Most entries say where they happen in the line under the title. <b>${cnt.n.toLocaleString()}</b> of the ${nEv.toLocaleString()} do not; ${nTrav.toLocaleString()} of those are travel and ${nPrivN.toLocaleString()} are blocked out as “Private Appointment.” ` +
+      `Of the entries that do name a place, <b>${cnt.h}</b> are at City Hall and <b>${cnt.g}</b> at Gracie Mansion, the mayor's official residence. ` +
+      `<b>${cnt.o}</b> are elsewhere in the city, at ${outPl.size} different places, on ${outDays.size} of the ${nDays} days. ` +
+      (awayTxt.length ? `Trips outside the city: ${listTxt(awayTxt)}. ` : '') +
+      `Another ${cnt.v} entries are Teams or Zoom meetings and ${cnt.p} are calls with no place given. Hours add up each entry's scheduled length; overlapping entries count in full.`;
+
+    /* map */
+    const P = BOR.proj, xy = (lat, lon) => [(lon - P.minx) * P.k * P.scale, (P.maxy - lat) * P.scale];
+    const byPl = new Map();
+    outEv.forEach(e => { if (PL[e.pi].k !== 'o') return; if (!byPl.has(e.pi)) byPl.set(e.pi, []); byPl.get(e.pi).push(e); });
+    const pts = [...byPl.entries()].map(([pi, evs]) => ({ pi, evs, days: new Set(evs.map(e => e.day)).size })).sort((a, b) => b.days - a.days);
+    let m = `<svg viewBox="0 0 ${BOR.w} ${BOR.h}" role="img" aria-label="Map of the ${pts.length} places outside City Hall and Gracie Mansion on the calendar">`;
+    m += BOR.boros.map(b => `<path class="boro" d="${b.d}"><title>${esc(b.name)}</title></path>`).join('');
+    const LBL = [['Bronx', 40.873, -73.84], ['Queens', 40.70, -73.80], ['Brooklyn', 40.625, -73.95], ['Manhattan', 40.815, -74.015, 'end'], ['Staten Island', 40.555, -74.20]];
+    m += LBL.map(([n, la, lo, a]) => { const [x, y] = xy(la, lo); return `<text class="bl" x="${x.toFixed(0)}" y="${y.toFixed(0)}" text-anchor="${a || 'middle'}">${n}</text>`; }).join('');
+    m += pts.map((p, k) => { const [x, y] = xy(PL[p.pi].y, PL[p.pi].x); return `<circle class="pt" data-k="${k}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(7 + 5 * Math.sqrt(p.days - 1)).toFixed(1)}"/>`; }).join('');
+    [['City Hall', 40.7127, -74.0059, 'end', -16], ['Gracie Mansion', 40.7760, -73.9430, 'start', 16]].forEach(([n, la, lo, a, dx]) => {
+      const [x, y] = xy(la, lo); m += `<g class="home"><rect x="${(x-9).toFixed(1)}" y="${(y-9).toFixed(1)}" width="18" height="18"/><text x="${(x+dx).toFixed(1)}" y="${(y+9).toFixed(1)}" text-anchor="${a}">${n}</text></g>`; });
+    m += '</svg>';
+    const wmap = document.getElementById('wmap'), wread = document.getElementById('wmap-read');
+    wmap.innerHTML = m;
+    const nUnplaced = outEv.filter(e => PL[e.pi].k === 'u').length;
+    const idleMap = `<span class="when">Each dot is a place named on the calendar, sized by the number of days it appears. Squares mark City Hall and Gracie Mansion. Hover over or tap a dot to list its entries${nUnplaced ? `; ${words(nUnplaced)} entries whose addresses are cut off on the page are not on the map` : ''}.</span>`;
+    wread.innerHTML = idleMap;
+    const summary = p => { const pl = PL[p.pi]; return `<b>${esc(pl.n)}</b> <span class="when">· ${esc(pl.b || '')} · ${p.evs.length} ${p.evs.length === 1 ? 'entry' : 'entries'} on ${p.days} ${p.days === 1 ? 'day' : 'days'}</span>`; };
+    const full = p => summary(p) + '<ul>' + p.evs.map(e => `<li><a data-day="${e.day}">${fmtDate(DAYS[e.day].date, DAYS[e.day].dow.slice(0,3) + '.')}</a>, ${span(e)}: ${esc(e.t)}</li>`).join('') + '</ul>';
+    let pinned = null;
+    wmap.addEventListener('mousemove', ev => { const c = ev.target.closest('circle.pt'); if (c && pinned === null) wread.innerHTML = summary(pts[+c.dataset.k]); });
+    wmap.addEventListener('mouseleave', () => { if (pinned === null) wread.innerHTML = idleMap; });
+    wmap.addEventListener('click', ev => { const c = ev.target.closest('circle.pt');
+      wmap.querySelectorAll('circle.sel').forEach(x => x.classList.remove('sel'));
+      if (!c) { pinned = null; wread.innerHTML = idleMap; return; }
+      pinned = +c.dataset.k; c.classList.add('sel'); wread.innerHTML = full(pts[pinned]); });
+    wread.addEventListener('click', ev => { const a = ev.target.closest('a[data-day]'); if (a) openDay(+a.dataset.day); });
+
+    const BORO = ['Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'Staten Island'];
+    dotChart('wdots', [
+      ...BORO.map(b => [b, e => kindOf(e) === 'o' && PL[e.pi].b === b, true]),
+      ['Outside the city', e => e.p === 'a', true],
+      ['Gracie Mansion', e => e.p === 'g', true],
+    ], hits => { const nd = new Set(hits.map(h => h.i)).size; return `${hits.length} ${hits.length === 1 ? 'entry' : 'entries'} on ${nd} ${nd === 1 ? 'day' : 'days'}`; });
+  }
+
   /* ---------- the shape of a week ---------- */
   {
     const order = [1,2,3,4,5,6,0], NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -460,8 +570,11 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
   /* ---------- search ---------- */
   const chipsEl = document.getElementById('chips');
   const active = new Set();
-  chipsEl.innerHTML = CATS.map(([k,n]) => `<button class="chip k-${k}" data-k="${k}" aria-pressed="false">${esc(n)}</button>`).join(' ');
+  let txOnly = false;
+  chipsEl.innerHTML = CATS.map(([k,n]) => `<button class="chip k-${k}" data-k="${k}" aria-pressed="false">${esc(n)}</button>`).join(' ') +
+    (MATCH ? ' <button class="chip" data-tx="1" aria-pressed="false">With a transcript</button>' : '');
   chipsEl.addEventListener('click', ev => { const b = ev.target.closest('.chip'); if (!b) return;
+    if (b.dataset.tx) { txOnly = !txOnly; b.setAttribute('aria-pressed', txOnly); runSearch(); return; }
     const k = b.dataset.k; active.has(k) ? active.delete(k) : active.add(k); b.setAttribute('aria-pressed', active.has(k)); runSearch(); });
   let exact = false, shown = 150, hits = [];
   const resEl = document.getElementById('results'), more = document.getElementById('more'), rcount = document.getElementById('rcount');
@@ -469,12 +582,12 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
   function runSearch(reset = true) {
     const q = norm(document.getElementById('q').value.trim()), mon = document.getElementById('fmon').value;
     if (reset) shown = 150;
-    hits = ALL.filter(e => (!mon || DAYS[e.day].mon === mon) && (!active.size || active.has(e.c)) &&
+    hits = ALL.filter(e => (!mon || DAYS[e.day].mon === mon) && (!active.size || active.has(e.c)) && (!txOnly || e.tx) &&
       (!q || (exact ? norm(e.t) === q : hay(e).includes(q))));
     const dset = new Set(hits.map(e => e.day));
     rcount.innerHTML = `<b>${hits.length.toLocaleString()}</b> ${hits.length===1?'entry':'entries'} on <b>${dset.size}</b> ${dset.size===1?'day':'days'}`;
     resEl.innerHTML = hits.slice(0, shown).map(e => { const d = DAYS[e.day];
-      return `<div class="rrow k-${e.c}" data-day="${e.day}"><span class="dt">${fmtDate(d.date, d.dow.slice(0,3) + '.')}</span><span class="tm${e.src==='grid-estimate'?' est':''}">${span(e)}</span><i class="sw" style="width:10px;height:10px;background:var(--k);display:block;align-self:center"></i><span><b>${mark(e.t, exact?'':q)}</b>${e.d ? '<span class="dd" style="display:block;color:var(--fg2);font-size:15px">' + mark(e.d, exact?'':q) + '</span>' : ''}</span></div>`; }).join('') ||
+      return `<div class="rrow k-${e.c}" data-day="${e.day}"><span class="dt">${fmtDate(d.date, d.dow.slice(0,3) + '.')}</span><span class="tm${e.src==='grid-estimate'?' est':''}">${span(e)}</span><i class="sw" style="width:10px;height:10px;background:var(--k);display:block;align-self:center"></i><span><b>${mark(e.t, exact?'':q)}</b>${e.d ? '<span class="dd" style="display:block;color:var(--fg2);font-size:15px">' + mark(e.d, exact?'':q) + '</span>' : ''}${e.tx ? `<span class="dd" style="display:block;color:var(--fg2);font-size:13px">${e.tx.every(m => m.type === 'video') ? 'Video' : 'Transcript'} in the archive; open the day for the link</span>` : ''}</span></div>`; }).join('') ||
       '<div class="empty">Nothing matches.</div>';
     more.hidden = hits.length <= shown;
   }
@@ -492,9 +605,10 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
     document.getElementById('dlbl').innerHTML = `Page ${d.page} of the ${{mar:'March',apr:'April',may:'May',jun:'June'}[d.mon]} file · <a href="${d.pdf}" target="_blank" rel="noopener">See the original page</a>`;
     document.getElementById('dtitle').textContent = fmtDate(d.date, d.dow) + ', 2026';
     let h = '';
+    if (MATCH && d.date >= MATCH.from && d.date <= MATCH.to) h += `<p class="aside" style="margin:0 0 12px"><a href="${ARCH}?from=${d.date}&to=${d.date}" target="_blank" rel="noopener">Everything from this day in the transcripts archive ↗</a></p>`;
     if (d.allday.length) h += '<ul class="ad">' + d.allday.map(a => `<li>All day: ${a.x ? '<span class="rx">' + esc(a.t) + '</span> (withheld)' : esc(a.t)}${a.r ? ' · ' + esc(a.r) : ''}</li>`).join('') + '</ul>';
     if (!d.ev.length) h += '<p class="empty" style="padding:0">No timed entries on this page.</p>';
-    h += '<ol class="tl">' + d.ev.map(e => `<li class="k-${e.c}"><span class="tm${e.src==='grid-estimate'?' est':''}" title="${e.src==='printed'?'Time printed on the page':e.src==='strip'?'Time measured from the page':'Time estimated from the page layout'}">${span(e)}</span><i class="sw"></i><span><span class="tt">${esc(e.t)}</span>${e.d ? '<span class="dd">' + esc(e.d) + '</span>' : ''}${e.tr ? '<span class="fl">Text is cut off on the printed page.</span>' : ''}${e.dup ? '<span class="fl">Continues from the previous day\'s page; counted there.</span>' : ''}</span></li>`).join('') + '</ol>';
+    h += '<ol class="tl">' + d.ev.map(e => `<li class="k-${e.c}"><span class="tm${e.src==='grid-estimate'?' est':''}" title="${e.src==='printed'?'Time printed on the page':e.src==='strip'?'Time measured from the page':'Time estimated from the page layout'}">${span(e)}</span><i class="sw"></i><span><span class="tt">${esc(e.t)}</span>${e.d ? '<span class="dd">' + esc(e.d) + '</span>' : ''}${txLinks(e)}${e.tr ? '<span class="fl">Text is cut off on the printed page.</span>' : ''}${e.dup ? '<span class="fl">Continues from the previous day\'s page; counted there.</span>' : ''}</span></li>`).join('') + '</ol>';
     h += '<p class="aside" style="margin-top:16px">Times after 7 p.m. are printed on the page. Earlier times are measured from the page image and rounded to five minutes; a dotted underline marks a time estimated from the layout.</p>';
     document.getElementById('dbody').innerHTML = h;
     drawer.classList.add('open'); drawer.setAttribute('aria-hidden', 'false');
