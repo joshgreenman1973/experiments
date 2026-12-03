@@ -67,6 +67,17 @@ The written instructions given to the transcribers are in [`tools/transcription-
 - **Unexplained marks.** On April 15, April 29 and May 15 (twice), a small colored bar with no text sits inside the right edge of another entry. It may be an Outlook marker or an overlapping entry drawn too narrow to read. These were not counted as entries; the host entry's notes describe them.
 - **Categories.** Each entry is assigned one category by matching words in its title, first matching rule wins. The rules are in `build.py` and listed on the page. They are blunt; search the text for anything that depends on reading the entry.
 
+## Patterns
+
+The page's pattern charts are computed in the browser from the same data.
+
+- **Standing meetings** group entries by title. Bracketed tags such as "[TEAMS]" and "[HYBRID]" are ignored, and spelling variants count together (for example "Year 1 Delivery Meeting" and "Year One Delivery Meeting"). The matching rules are in `index.html`. A row's "mostly Fridays" appears only when at least half its entries fall on one weekday. "Typically around" gives the median start time, rounded to five minutes.
+- **People** rows count entries whose title names the person. Prep sessions, debriefs, "Pre-Meet" entries and tentative "HOLD" entries are left out. An entry counts as a call if its category is Call.
+- **Weeks** run Sunday to Saturday, starting March 1. The last week, June 28 to 30, is partial, so the four months span 18 weeks.
+- **The weekday table** uses medians and leaves out entries between midnight and 5 a.m., which belong to the night before.
+
+A gap in a row means no entry by that name was printed that day, not necessarily that a meeting was skipped.
+
 ## What the calendar is not
 
 The calendar records scheduled time. Entries can be canceled, moved or run long without the page changing, and some entries are withheld or labeled only "Private Appointment."

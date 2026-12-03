@@ -64,6 +64,21 @@ mark{background:var(--sun);color:#111311;padding:0 1px}
 .meth h3{margin-top:26px}
 .meth code{font-size:.92em}
 .meth table.h{max-width:900px}
+/* dot timelines: one row per series, one column per day */
+.dots{max-width:1180px}
+.dots .axisrow,.dots .drow{display:grid;grid-template-columns:17.5em minmax(0,1fr);gap:0 14px;align-items:center}
+.dots .drow{padding:5px 0;border-bottom:1px solid var(--line2)}
+.dots .drow:hover{background:var(--bg2)}
+.dots .lab{font-size:15px;line-height:1.25}
+.dots .lab .sub{display:block;color:var(--fg2);font-size:13px}
+.dots svg{display:block;width:100%;height:22px;overflow:visible}
+.dots svg rect.t{cursor:pointer}
+.dots svg rect.wk{fill:var(--bg2)}
+.dots .mons{position:relative;height:18px;font-size:var(--t-micro);color:var(--fg2)}
+.dots .mons span{position:absolute;top:0;white-space:nowrap}
+@media(max-width:700px){.dots .axisrow,.dots .drow{grid-template-columns:1fr}.dots .axisrow>span:first-child{display:none}}
+.wtab td,.wtab th{font-variant-numeric:tabular-nums;white-space:nowrap}
+.wscroll{overflow-x:auto;max-width:900px}
 details.ai{margin-top:10px}
 details.ai summary{display:inline-block;cursor:pointer;font-size:var(--t-small);background:#5c1a1a;color:#fff;padding:5px 10px;list-style:none}
 details.ai summary::-webkit-details-marker{display:none}
@@ -93,6 +108,26 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
     </div>
     <div class="readout" id="readout">&nbsp;</div>
     <div id="ribbon"></div>
+  </section>
+
+  <section class="sec" aria-labelledby="h-standing">
+    <h2 id="h-standing">The standing meetings</h2>
+    <p class="aside" id="standing-aside"></p>
+    <div class="dots" id="standing"></div>
+    <div class="readout" id="standing-read">&nbsp;</div>
+  </section>
+
+  <section class="sec" aria-labelledby="h-people">
+    <h2 id="h-people">Who he meets and calls</h2>
+    <p class="aside" id="people-aside"></p>
+    <div class="dots" id="people"></div>
+    <div class="readout" id="people-read">&nbsp;</div>
+  </section>
+
+  <section class="sec" aria-labelledby="h-week">
+    <h2 id="h-week">The shape of a week</h2>
+    <p class="aside">Entries, first entry and last entry are typical values: the middle day of each kind, with half the days above and half below. Entries between midnight and 5 a.m., which belong to the night before, are left out. The last column counts days with something scheduled past 9 p.m.</p>
+    <div class="wscroll"><table class="h wtab" id="weektab"><thead><tr><th>Day</th><th>Days</th><th>Entries</th><th>First entry</th><th>Last entry ends</th><th>Past 9 p.m.</th></tr></thead><tbody></tbody></table></div>
   </section>
 
   <section class="sec" aria-labelledby="h-hours">
@@ -171,7 +206,7 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
 
 <script>
 (async function(){
-  const res = await fetch('data/schedules.json?v=20261202e');
+  const res = await fetch('data/schedules.json?v=20261202f');
   const DATA = await res.json();
   const DAYS = DATA.days, CATS = DATA.meta.cats, CATNAME = Object.fromEntries(CATS);
   const ALL = [];
@@ -204,7 +239,7 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
   /* ---------- opening sentences, all computed from the data ---------- */
   const nEv = ALL.length, nDays = DAYS.length;
   const weekdays = DAYS.filter(d => !['Saturday','Sunday'].includes(d.dow));
-  const own = d => d.ev.filter(e => !e.dup);
+  const own = d => d.ev.filter(e => !e.dup && e.s >= 5*60);  // entries before 5 a.m. belong to the night before
   const wkFirst = weekdays.filter(d => own(d).length).map(d => own(d)[0].s);
   const wkLast = weekdays.filter(d => own(d).length).map(d => Math.max(...own(d).map(e => e.e ?? e.s)));
   const wkCount = weekdays.map(d => own(d).length);
@@ -284,6 +319,106 @@ details.ai div{background:#14213d;color:#fff;padding:14px 16px;margin-top:8px;ma
       const hit = !q || hay(e).includes(q); r.classList.toggle('dim', !hit); if (q && hit) { n++; dset.add(+r.dataset.day); } });
     readout.innerHTML = q ? `<b>${n.toLocaleString()} ${n===1?'entry':'entries'}</b> <span class="when">on ${dset.size} ${dset.size===1?'day':'days'} mention “${esc(q)}”</span>` : idle;
   });
+
+  /* ---------- dot timelines ---------- */
+  const NDAYS = DAYS.length;
+  const TAGS = '^(\\[[^\\]]*\\]\\s*)*';
+  const notPrep = /\b(prep|debrief|pre-meet)\b|^(\[[^\]]*\]\s*)*hold\b/i;
+  const DOW = ['Sundays','Mondays','Tuesdays','Wednesdays','Thursdays','Fridays','Saturdays'];
+  const ownEv = d => d.ev.filter(e => !e.dup);
+  function seriesHits(rx, allowPrep) {
+    const out = [];
+    DAYS.forEach((d, i) => ownEv(d).forEach((e, j) => { if (rx.test(e.t) && (allowPrep || !notPrep.test(e.t))) out.push({ i, e }); }));
+    return out;
+  }
+  function usual(hits) {
+    const c = [0,0,0,0,0,0,0]; hits.forEach(h => c[dateObj(DAYS[h.i].date).getDay()]++);
+    const top = c.indexOf(Math.max(...c));
+    const when = clock(round5(median(hits.map(h => h.e.s))));
+    return (c[top] / hits.length >= 0.5 ? `mostly ${DOW[top]}, ` : '') + `typically around ${when}`;
+  }
+  function dotChart(id, series, sub) {
+    const el = document.getElementById(id), read = document.getElementById(id + '-read');
+    const step = 10, Wd = NDAYS * step;
+    let weeks = '';
+    DAYS.forEach((d, i) => { if (dateObj(d.date).getDay() === 0 && Math.floor(i / 7) % 2 === 0) weeks += `<rect class="wk" x="${i*step}" y="0" width="${Math.min(7, NDAYS - i)*step}" height="22"/>`; });
+    const mons = DAYS.map((d, i) => dateObj(d.date).getDate() === 1 ? `<span style="left:${(i/NDAYS*100).toFixed(2)}%">${MONTHS[dateObj(d.date).getMonth()]}</span>` : '').join('');
+    let h = `<div class="axisrow"><span></span><div class="mons">${mons}</div></div>`;
+    const all = [];
+    series.forEach(([label, rx, allowPrep]) => {
+      const hits = seriesHits(rx, allowPrep);
+      if (!hits.length) return;
+      const ticks = hits.map(hh => { all.push(hh); return `<rect class="t" data-k="${all.length-1}" x="${hh.i*step+1.5}" y="3" width="${step-3}" height="16" fill="${COL[hh.e.c]}"/>`; }).join('');
+      h += `<div class="drow"><div class="lab">${esc(label)}<span class="sub">${sub(hits)}</span></div><svg viewBox="0 0 ${Wd} 22" preserveAspectRatio="none" aria-label="${esc(label)}: ${hits.length} entries">${weeks}${ticks}</svg></div>`;
+    });
+    el.innerHTML = h;
+    const idleTxt = '<span class="when">Hover or tap a mark to see the entry; tap again to open the day.</span>';
+    read.innerHTML = idleTxt;
+    let last = null;
+    const show = t => { const hh = all[+t.dataset.k], d = DAYS[hh.i];
+      read.innerHTML = `<b>${fmtDate(d.date, d.dow)}, ${span(hh.e)}</b> <span class="when">· ${esc(CATNAME[hh.e.c])}</span><br>${esc(hh.e.t)}${hh.e.d ? ' <span class="when">· ' + esc(hh.e.d) + '</span>' : ''}`; };
+    el.addEventListener('mousemove', ev => { const t = ev.target.closest('rect.t'); if (t) show(t); });
+    el.addEventListener('click', ev => { const t = ev.target.closest('rect.t'); if (!t) return;
+      if (last === t || matchMedia('(hover:hover)').matches) openDay(all[+t.dataset.k].i); else show(t); last = t; });
+  }
+  const R = p => new RegExp(p, 'i');
+  dotChart('standing', [
+    ['Mayor Morning Briefing', R('morning briefing'), true],
+    ['Mayor / FDM / COS (Daily)', R(TAGS + 'mayor\\s*/\\s*fdm\\s*(/\\s*cos)?\\s*\\(daily\\)'), true],
+    ['Budget Sync', R(TAGS + 'budget sync'), true],
+    ['Remarks Prep', R(TAGS + 'remarks prep'), true],
+    ['Read Memos', R('read memos'), true],
+    ['Off-topic prep', R('off[- ]topic prep'), true],
+    ['PD Updates', R('pd updates'), true],
+    ['End of Day Updates', R('end of day updates'), true],
+    ['Review Tomorrow’s Book', R('review tomorrow.s book'), true],
+    ['Week Ahead', R('week ahead'), true],
+    ['Mayor / COS', R(TAGS + 'mayor\\s*/\\s*cos\\s*\\('), true],
+    ['Mayor / Chief Counsel', R('mayor\\s*/\\s*chief counsel'), true],
+    ['Mayor / CD Bahr (Weekly)', R('cd bahr'), true],
+    ['Mayor / FDM / NYCPS Chancellor (Weekly)', R('nycps chancellor'), true],
+    ['City Legislative Affairs Check In (Weekly)', R('legislative affairs check'), true],
+    ['IGA Call Time', R('iga call time'), true],
+    ['Year One Delivery Meeting', R('year (1|one) delivery meeting'), true],
+  ], hits => `${hits.length} ${hits.length === 1 ? 'entry' : 'entries'}; ${usual(hits)}`);
+  document.getElementById('standing-aside').textContent =
+    'Entries the calendar repeats, grouped by title, with variants such as “[TEAMS]” or “[HYBRID]” counted together. Each mark is one entry, colored by kind; shaded bands mark alternate weeks, Sunday to Saturday. A gap means no entry by that name was printed that day, not necessarily that the meeting was skipped.';
+
+  dotChart('people', [
+    ['Gov. Kathy Hochul', R('hochul')],
+    ['Council Speaker Julie Menin', R('menin')],
+    ['Assembly Speaker Carl Heastie', R('heastie')],
+    ['Senate Leader Andrea Stewart-Cousins', R('stewart[- ]cousins')],
+    ['Sen. Bernie Sanders', R('sanders')],
+    ['Rep. Alexandria Ocasio-Cortez', R('ocasio')],
+    ['Rep. Hakeem Jeffries', R('jeffries')],
+    ['Comptroller Mark Levine', R('\\blevine\\b')],
+    ['Police Commissioner Jessica Tisch', R('tisch')],
+    ['Patrick Gaspard', R('gaspard')],
+    ['Lina Khan', R('lina khan')],
+    ['Maurice Mitchell', R('maurice mitchell')],
+  ], hits => { const calls = hits.filter(h => h.e.c === 'call').length;
+    return `${hits.length} ${hits.length === 1 ? 'entry' : 'entries'}` + (calls ? `, ${calls === hits.length ? 'all' : calls} ${calls === 1 ? 'a call' : 'calls'}` : ''); });
+  {
+    const sw = seriesHits(/weekly call/i, false).filter(h => /sanders/i.test(h.e.t));
+    const wks = new Set(sw.map(h => Math.floor(h.i / 7))).size, nWeeks = Math.ceil(NDAYS / 7);
+    const all = seriesHits(/sanders/i, false).length;
+    document.getElementById('people-aside').textContent =
+      `Entries whose title names the person, leaving out prep sessions, debriefs and tentative holds. Calls are light blue. ` +
+      `One call is labeled weekly: “Weekly Call w/ Sen. Sanders” appears in ${wks} of the ${nWeeks} weeks, ${usual(sw)}; Sanders is named in ${all} entries in all.`;
+  }
+
+  /* ---------- the shape of a week ---------- */
+  {
+    const order = [1,2,3,4,5,6,0], NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const dayEv = d => ownEv(d).filter(e => e.s >= 5*60);
+    document.querySelector('#weektab tbody').innerHTML = order.map(k => {
+      const ds = DAYS.filter(d => dateObj(d.date).getDay() === k), act = ds.filter(d => dayEv(d).length);
+      const first = act.map(d => dayEv(d)[0].s), lastE = act.map(d => Math.max(...dayEv(d).map(e => e.e ?? e.s)));
+      const late = ds.filter(d => d.ev.some(e => (e.e ?? e.s) > 21*60)).length;
+      return `<tr><td>${NAMES[k]}</td><td>${ds.length}</td><td>${Math.round(median(ds.map(d => dayEv(d).length)))}</td><td>${act.length ? (dayEv(act[0])[0] && clock(round5(median(first)))) : ''}</td><td>${act.length ? clock(round5(median(lastE))) : ''}</td><td>${late} of ${ds.length}</td></tr>`;
+    }).join('');
+  }
 
   /* ---------- hours by category ---------- */
   const tot = {}; CATS.forEach(([k]) => tot[k] = 0);
