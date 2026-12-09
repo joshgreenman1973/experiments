@@ -39,7 +39,7 @@ COLUMNS = [
         ("Stanley Richards", "Correction"),
         ("Sharun Goodwin", "Probation"),
         ("Justine Olderman", "Criminal justice coordinator"),
-        ("Deanna Logan", "Criminal Justice"),
+        ("Sherene Crawford", "Criminal Justice"),
         ("Dana Kaplan", "Close Rikers"),
         ("Emmy Liss", "Child Care and Early Childhood Education"),
         ("Phylisa Wisdom", "Combat Antisemitism"),
@@ -97,6 +97,7 @@ COLUMNS = [
         ("Lina Khan", "Economic Development Corporation"),
         ("Midori Valdivia", "Taxi and Limousine Commission"),
         ("Kenny Minaya", "Small Business Services"),
+        ("Eric Thor", "Nightlife"),
         ("Carina Kaufman-Gutierrez", "Street Vendor Services"),
         ("Delia Awusi", "Mom-and-pop czar"),
         ("Sam Levine", "Consumer and Worker Protection"),
@@ -109,6 +110,7 @@ COLUMNS = [
         ("Faiza Ali", "Immigrant Affairs"),
         ("Tony Perlstein", "Worker Power"),
         ("Doug Lipari", "Talent and Workforce Development"),
+        ("Mona Chalabi", "Public artist-in-residence"),
     ]),
     ("Renita Francois", "Deputy mayor for community safety", [
         ("Ayesha Delany-Brumsey", "Community Safety"),
@@ -345,7 +347,7 @@ PANELS = [
      "Named July 23, 2026. Screens candidates for the mayor's judicial appointments. Chaired by Ali Najmi. Douglas Keith, named Oct. 20, 2026, is its executive director, staff rather than a member.",
      "Judicial screening committee"),
     ("Judicial appointments",
-     "Criminal Court judges appointed or reappointed by the mayor. They sit outside the administration's agencies.",
+     "Criminal and Family Court judges appointed or reappointed by the mayor. They sit outside the administration's agencies.",
      "Judiciary (mayoral judicial appointments)"),
 ]
 
@@ -356,6 +358,7 @@ BOARDS = [
                                                      "Dan Garodnick", "David Jones"]),
     ("Quadrennial Advisory Commission", ["Carl Weisbrod", "Lilliam Barrios-Paoli", "Larian Angelo"]),
     ("Board of Health", ["Dave Chokshi"]),
+    ("Taxi and Limousine Commission board", ["Ligia Guallpa", "Lorelei Salas", "Felicia Singh"]),
     ("Commission on Government Efficiency", ["Patrick Gaspard", "Ann Cheng", "Marco A. Carrión",
                                              "Henry A. Garrido", "Susan Kang", "Kapil Longani",
                                              "Ruth Messinger", "Theodore Moore", "Ana Oliveira",
