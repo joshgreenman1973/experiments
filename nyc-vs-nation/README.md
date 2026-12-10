@@ -9,6 +9,6 @@ Built Dec. 10, 2026, after a look at Jason Furman's econvitals.org, which has no
     python3 fetch/bls.py     # one keyless BLS request; fails loud, keeps the saved copy if nothing is new
     python3 build/build.py   # fills every number in the page text from the data; stops on a missing value
 
-Templates are `build/index.template.html` and `build/methodology.template.html`; `index.html` and `methodology.html` are generated, so edit the templates. There is no scheduled refresh yet: rerun the two commands after BLS posts city jobs (late each month) and the price index (mid-month).
+Templates are `build/index.template.html` and `build/methodology.template.html`; `index.html` and `methodology.html` are generated, so edit the templates. `.github/workflows/nyc-vs-nation-refresh.yml` runs both every Monday and commits only when BLS has published something new; a failed fetch fails the run, and GitHub emails about it.
 
 Local preview: `python3 -m http.server 8794 --directory nyc-vs-nation`.

@@ -1,0 +1,52 @@
+name: New York City and the nation — weekly refresh
+
+# Re-pulls every city and national series behind nyc-vs-nation/ in one keyless BLS request
+# and rebuilds the page. BLS posts city jobs and unemployment late in the month and the
+# consumer price index mid-month, so a weekly check picks each up within days. fetch/bls.py
+# fails the run (GitHub emails on failure) if a series comes back empty, gains a gap, ends
+# earlier or holds fewer months than the saved copy; if BLS has published nothing new it
+# leaves the saved copy alone and nothing is committed.
+on:
+  schedule:
+    - cron: '30 14 * * 1' # Mondays, 14:30 UTC ≈ 09:30–10:30 ET
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nyc-vs-nation-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: nyc-vs-nation
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch and rebuild
+        run: |
+          python fetch/bls.py
+          python build/build.py
+
+      - name: Commit and push if anything changed
+        run: |
+          git add data/raw/bls.json index.html methodology.html
+          if git diff --cached --quiet; then echo "No new data"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "New York City and the nation: data refresh $(date +%Y-%m-%d)"
+          for attempt in 1 2 3 4 5; do
+            git push origin HEAD:main && exit 0
+            echo "Push rejected (attempt $attempt); rebasing on latest main"
+            git pull --rebase origin main
+          done
+          echo "Push failed after retries"; exit 1
