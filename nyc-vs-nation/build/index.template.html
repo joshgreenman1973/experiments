@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New York City and the nation</title>
+<meta name="description" content="New York City’s jobs, unemployment and prices beside the nation’s, using only pairs of Bureau of Labor Statistics series measured the same way.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="house.css">
+<style>
+:root{--accent:var(--vermilion)}
+.nyc{color:var(--vermilion)} .us{color:var(--cyan)}
+.chart{width:100%;display:block;overflow:visible}
+.chart text{font-family:var(--sans);font-size:12px;fill:var(--fg2)}
+.chart .zero{stroke:var(--fg2);stroke-width:1}
+.chart .grid{stroke:var(--grid);stroke-width:1}
+.chart .ln{fill:none;stroke-width:2.2;stroke-linejoin:round;mix-blend-mode:var(--blend)}
+.chart .hair{stroke:var(--fg2);stroke-width:1;stroke-dasharray:2 3}
+.multi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 34px}
+@media(max-width:980px){.multi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.multi{grid-template-columns:1fr}}
+.multi h4{margin:0 0 2px}
+.multi p{margin:0 0 6px;font-size:var(--t-small);color:var(--fg2);min-height:3.1em}
+.prose{max-width:66ch}
+.prose p{margin:0 0 14px}
+.left li{margin:0 0 10px;max-width:70ch}
+.left b{color:var(--fg)}
+.foot{font-size:var(--t-small);color:var(--fg2);padding:20px clamp(16px,4vw,48px) 48px}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="strip"><span>Bureau of Labor Statistics, city and national series pulled together on {{fetched}}</span><span>{{range}}</span></div>
+
+  <header class="head">
+    <h1>New York City and the nation</h1>
+    <p class="finding">From {{jobs.span}}, New York City had {{jobs.nyc.vs19}} {{jobs.nyc.vs19.more}} payroll jobs than in the same months of 2019. The nation had {{jobs.us.vs19}} {{jobs.us.vs19.more}}.</p>
+    <p class="lede">The city counted <b>{{jobs.nyc_level}} jobs</b> in {{jobs.last}}, about {{jobs.nyc_share}} of the country’s. Over the past year {{jobs.yoy.verdict}}: the city had {{jobs.nyc.yoy}} {{jobs.nyc.yoy.more}} jobs from {{jobs.span}} than in the same months of 2025, and the nation had {{jobs.us.yoy}} {{jobs.us.yoy.more}}. Unemployment was <b>{{unemp.nyc}}</b> in the city and {{unemp.us}} in the nation in {{unemp.last}}. Prices in the New York area rose {{cpi.nyc.yoy}} in the year to {{prices.last}}, against {{cpi.us.yoy}} nationally.</p>
+    <p class="src">Every comparison here sets a city series beside a national one that the Bureau of Labor Statistics measures the same way: same survey, same definition, same seasonal treatment, same months, pulled in the same request. Measures without a true national match are left out, and <a href="#left-out">the list says why</a>. <a href="methodology.html">Methods and series</a>.</p>
+  </header>
+
+  <section class="fig" aria-labelledby="h-jobs">
+    <div class="figcap"><span><b id="h-jobs">Payroll jobs compared with the same month of 2019</b>, percent, not seasonally adjusted</span>
+      <span><span class="key"><i style="background:var(--vermilion)"></i>New York City</span><span class="key"><i style="background:var(--cyan)"></i>United States</span></span></div>
+    <svg class="chart" id="c-jobs" role="img" aria-label="Line chart of payroll jobs in New York City and the United States, each month compared with the same month of 2019, January 2020 to {{jobs.last}}."></svg>
+    <div class="readout" id="r-jobs">Point at the chart for a month’s figures.</div>
+  </section>
+
+  <section class="sec" aria-labelledby="h-ind">
+    <h2 id="h-ind">Jobs by industry</h2>
+    <p class="aside">Each panel compares one industry’s jobs with the same month of 2019, city against nation. The figures in the text are three-month totals, {{jobs.span}}, against {{jobs.span19}} and against {{jobs.span_prev}}; using three months damps the sampling noise in the city’s industry counts. Panels run from the industry where the city most outpaces the nation to the one where it trails most. Each panel has its own vertical scale.</p>
+    <div class="multi" id="multi"></div>
+    <p class="aside" style="margin-top:22px">The city’s government count jumps every summer and falls back in September. In {{govt.summer.year}} it averaged about {{govt.summer}} more jobs in July and August than in June. August falls inside the three-month window in both years compared, so the summer bump is in both, but its size can differ from year to year.</p>
+  </section>
+
+  <section class="sec" aria-labelledby="h-unemp">
+    <div class="split">
+      <div class="prose">
+        <h2 id="h-unemp">Unemployment</h2>
+        <p>In {{unemp.last}} the city’s unemployment rate was {{unemp.nyc}} and the nation’s {{unemp.us}}, putting the city {{unemp.gap}} {{unemp.gap.dir}}. In {{unemp.m19}} the city was {{unemp.gap19}} {{unemp.gap19.dir}} the nation ({{unemp.nyc.19}} against {{unemp.us.19}}).</p>
+        <p>Both rates are seasonally adjusted, which is how the bureau itself sets state rates beside the national one. The city rate counts residents, wherever they work. The jobs figures above count jobs located in the city, whoever holds them. October 2025 is blank on both lines: the bureau published no figure for either because of the federal shutdown.</p>
+      </div>
+      <div>
+        <div class="figcap"><span><b>Unemployment rate</b>, percent, seasonally adjusted</span>
+          <span><span class="key"><i style="background:var(--vermilion)"></i>New York City</span><span class="key"><i style="background:var(--cyan)"></i>United States</span></span></div>
+        <svg class="chart" id="c-unemp" role="img" aria-label="Line chart of the unemployment rate in New York City and the United States, January 2019 to {{unemp.last}}."></svg>
+        <div class="readout" id="r-unemp">Point at the chart for a month’s figures.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="h-prices">
+    <h2 id="h-prices">Prices</h2>
+    <p class="aside">These are the bureau’s consumer price index for the New York-Newark-Jersey City metro area, which takes in Long Island, the lower Hudson Valley, northern New Jersey and a corner of Pennsylvania, and its index for the nation’s cities as a whole. There is no index for the five boroughs alone. In the year to {{prices.last}}, all prices rose {{cpi.nyc.yoy}} in the New York area and {{cpi.us.yoy}} nationally; prices other than food and energy rose {{core.nyc.yoy}} and {{core.us.yoy}}; shelter rose {{shelter.nyc.yoy}} and {{shelter.us.yoy}}. From {{prices.m19}} to {{prices.last}}, all prices rose {{cpi.nyc.since19}} in the New York area and {{cpi.us.since19}} nationally, and shelter rose {{shelter.nyc.since19}} and {{shelter.us.since19}}. Neither index is seasonally adjusted. There is no October 2025 reading, so the 12-month change is blank for October 2025 and October 2026.</p>
+    <div class="multi" id="prices"></div>
+  </section>
+
+  <section class="sec" id="left-out" aria-labelledby="h-left">
+    <h2 id="h-left">What is left out, and why</h2>
+    <ul class="left">
+      <li><b>Hourly pay.</b> The bureau publishes average hourly earnings for city and nation on the same definition, but the city series is too noisy to compare month by month. Its 12-month change swung between {{ahe.min}} and {{ahe.max}} from {{ahe.span}}, while the nation’s stayed between {{ahe.us.min}} and {{ahe.us.max}}. Swings that size would swamp any real difference.</li>
+      <li><b>Economic output.</b> The Bureau of Economic Analysis publishes county output once a year, more than a year after the fact, and its inflation-adjusted county figures cannot be added up into a five-borough total. Its metro-area figure includes New Jersey and the suburbs.</li>
+      <li><b>The full job count.</b> The Quarterly Census of Employment and Wages counts nearly every job in both places, but it runs five to six months behind, so it cannot be set beside the monthly figures for the same months.</li>
+      <li><b>Labor force participation.</b> The bureau does not publish the population base for the city that this rate needs, so there is no city figure that matches the national one.</li>
+      <li><b>Job openings and quits.</b> These come from a survey that goes no lower than states.</li>
+      <li><b>Rents from listings.</b> Asking rents from Zillow or StreetEasy measure something different from the price index’s shelter cost, and mixing sources would break the rule that both sides come from one agency in one pull.</li>
+    </ul>
+  </section>
+
+  <div class="foot">Source: U.S. Bureau of Labor Statistics, Current Employment Statistics, Local Area Unemployment Statistics, Current Population Survey and Consumer Price Index, pulled through the bureau’s public data API on {{fetched}}. National figures include New York City, which holds {{jobs.nyc_share}} of the nation’s jobs and {{finance.nyc_share}} of its finance and insurance jobs, so the city moves them only slightly. All figures are subject to revision. <a href="methodology.html">Methods and series IDs</a>.</div>
+</div>
+
+<script>
+const D = {{DATA}};
+const MO = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTH = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const css = getComputedStyle(document.documentElement);
+const ink = n => css.getPropertyValue('--' + n).trim();
+const fmt = (v, sign) => v == null ? 'no figure' : (sign && v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
+const label = ym => MONTH[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4);
+
+// One line chart: zero always inside the y range, gaps where a month is missing.
+function chart(svg, months, lines, opt) {
+  const W = svg.clientWidth || 600, H = opt.h || 300, m = {l: 36, r: 8, t: 10, b: 24};
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('height', H);
+  const vals = lines.flatMap(l => l.v).filter(v => v != null);
+  let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  const step = niceStep((hi - lo) / 4);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const x = i => m.l + (W - m.l - m.r) * i / (months.length - 1);
+  const y = v => m.t + (H - m.t - m.b) * (hi - v) / (hi - lo);
+  let s = '';
+  for (let v = lo; v <= hi + 1e-9; v += step) {
+    s += `<line class="${Math.abs(v) < 1e-9 ? 'zero' : 'grid'}" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>`;
+    s += `<text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${(+v.toFixed(1)).toString().replace('-', '−')}</text>`;
+  }
+  months.forEach((ym, i) => {
+    if (ym.endsWith('-01') && (+ym.slice(0, 4) % (opt.everyOther && months.length > 60 ? 2 : 1) === 0 || !opt.everyOther))
+      s += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${ym.slice(0, 4)}</text>`;
+  });
+  for (const l of lines) {
+    let d = '', pen = false;
+    l.v.forEach((v, i) => {
+      if (v == null) { pen = false; return; }
+      d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1);
+      pen = true;
+    });
+    s += `<path class="ln" d="${d}" stroke="${ink(l.ink)}"/>`;
+  }
+  s += `<line class="hair" id="${svg.id}-h" y1="${m.t}" y2="${H - m.b}" x1="-10" x2="-10"/>`;
+  svg.innerHTML = s;
+  if (opt.readout) {
+    const out = document.getElementById(opt.readout), hair = svg.querySelector('.hair');
+    const move = e => {
+      const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+      const i = Math.max(0, Math.min(months.length - 1, Math.round((px - m.l) / (W - m.l - m.r) * (months.length - 1))));
+      hair.setAttribute('x1', x(i)); hair.setAttribute('x2', x(i));
+      out.innerHTML = opt.say(months[i], i);
+    };
+    svg.addEventListener('pointermove', move);
+    svg.addEventListener('pointerdown', move);
+  }
+}
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return p * (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10);
+}
+
+function draw() {
+  const J = D.jobs, tot = J.series.jobs;
+  chart(document.getElementById('c-jobs'), J.months,
+    [{v: tot.us, ink: 'cyan'}, {v: tot.nyc, ink: 'vermilion'}],
+    {h: 320, readout: 'r-jobs', say: (ym, i) =>
+      `${label(ym)} against ${MONTH[+ym.slice(5) - 1]} 2019: <span class="nyc">New York City ${fmt(tot.nyc[i], 1)}</span>, <span class="us">United States ${fmt(tot.us[i], 1)}</span>`});
+
+  const multi = document.getElementById('multi');
+  multi.innerHTML = '';
+  for (const k of D.order) {
+    const st = D.stats[k], el = document.createElement('div');
+    el.innerHTML = `<h4>${D.names[k]}</h4><p>Against ${D.window.span19}: <span class="nyc">city ${fmt(st.nyc.vs19, 1)}</span>, <span class="us">nation ${fmt(st.us.vs19, 1)}</span>. Against ${D.window.span_prev}: <span class="nyc">city ${fmt(st.nyc.yoy, 1)}</span>, <span class="us">nation ${fmt(st.us.yoy, 1)}</span>.</p><svg class="chart" id="c-${k}" role="img" aria-label="${D.names[k]} jobs in New York City and the United States compared with the same month of 2019"></svg><div class="readout" id="r-${k}"></div>`;
+    multi.appendChild(el);
+    const s = J.series[k];
+    chart(el.querySelector('svg'), J.months, [{v: s.us, ink: 'cyan'}, {v: s.nyc, ink: 'vermilion'}],
+      {h: 170, everyOther: true, readout: `r-${k}`, say: (ym, i) =>
+        `${label(ym)}: <span class="nyc">city ${fmt(s.nyc[i], 1)}</span>, <span class="us">nation ${fmt(s.us[i], 1)}</span>`});
+  }
+
+  const U = D.unemp;
+  chart(document.getElementById('c-unemp'), U.months, [{v: U.us, ink: 'cyan'}, {v: U.nyc, ink: 'vermilion'}],
+    {h: 280, readout: 'r-unemp', say: (ym, i) => U.nyc[i] == null
+      ? `${label(ym)}: no figure (survey not collected during the shutdown)`
+      : `${label(ym)}: <span class="nyc">New York City ${U.nyc[i].toFixed(1)}%</span>, <span class="us">United States ${U.us[i].toFixed(1)}%</span>`});
+
+  const P = D.prices, pn = {cpi: 'All items', core: 'All items less food and energy', shelter: 'Shelter'};
+  const pr = document.getElementById('prices');
+  pr.innerHTML = '';
+  for (const k of ['cpi', 'core', 'shelter']) {
+    const s = P.series[k], el = document.createElement('div');
+    el.innerHTML = `<h4>${pn[k]}</h4><p>Change from the same month a year earlier, percent: <span class="nyc">New York area</span> and <span class="us">United States</span>.</p><svg class="chart" role="img" aria-label="${pn[k]} consumer prices, 12-month change, New York metro area and United States"></svg><div class="readout" id="r-p-${k}"></div>`;
+    pr.appendChild(el);
+    chart(el.querySelector('svg'), P.months, [{v: s.us, ink: 'cyan'}, {v: s.nyc, ink: 'vermilion'}],
+      {h: 190, everyOther: true, readout: `r-p-${k}`, say: (ym, i) => s.nyc[i] == null
+        ? `${label(ym)}: no figure (no October 2025 index)`
+        : `${label(ym)}: <span class="nyc">New York area ${fmt(s.nyc[i])}</span>, <span class="us">nation ${fmt(s.us[i])}</span>`});
+  }
+}
+draw();
+let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 150); });
+</script>
+</body>
+</html>
