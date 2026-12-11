@@ -89,23 +89,49 @@ def check(fact):
     return ("close" if hit >= 0.85 else "missing"), round(hit, 2)
 
 
+def sources():
+    """Every data file that carries facts: issues, explainers and benchmarks."""
+    out = []
+    for sub, prefix in (("issues", ""), ("explainers", "x-")):
+        d = os.path.join(ROOT, "data", sub)
+        if os.path.isdir(d):
+            for f in sorted(os.listdir(d)):
+                if f.endswith(".json"):
+                    out.append((prefix + f[:-5], os.path.join(d, f)))
+    b = os.path.join(ROOT, "data", "benchmarks.json")
+    if os.path.exists(b):
+        out.append(("benchmarks", b))
+    return out
+
+
 def main():
     slugs = sys.argv[1:]
-    d = os.path.join(ROOT, "data", "issues")
-    files = sorted(f for f in os.listdir(d) if f.endswith(".json") and (not slugs or f[:-5] in slugs))
     jobs = []
-    for f in files:
-        data = json.load(open(os.path.join(d, f), encoding="utf-8"))
+    for key, path in sources():
+        if slugs and key not in slugs and key.removeprefix("x-") not in slugs:
+            continue
+        data = json.load(open(path, encoding="utf-8"))
         for fact in data.get("facts", []):
-            jobs.append((data["slug"], fact))
+            jobs.append((key, fact))
     rp = os.path.join(ROOT, "build", "verify-report.json")
-    report = json.load(open(rp)) if os.path.exists(rp) else {}
     with ThreadPoolExecutor(12) as ex:
         res = list(ex.map(lambda j: check(j[1]), jobs))
+    import fcntl
+    with open(rp + ".lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        report = json.load(open(rp)) if os.path.exists(rp) else {}
+        if slugs:  # drop stale rows for the files re-checked
+            keys = {k for k, _ in jobs}
+            report = {k: v for k, v in report.items() if k.split(":")[0] not in keys}
+        for (slug, fact), (st, score) in zip(jobs, res):
+            report[f"{slug}:{fact['id']}"] = {"status": st, "score": score, "url": fact.get("url"),
+                                               "quote": fact.get("quote"), "claim": fact.get("claim")}
+        tmp = rp + ".tmp"
+        json.dump(report, open(tmp, "w"), indent=1, ensure_ascii=False)
+        os.replace(tmp, rp)
     for (slug, fact), (st, score) in zip(jobs, res):
-        report[f"{slug}:{fact['id']}"] = {"status": st, "score": score, "url": fact.get("url"),
-                                           "quote": fact.get("quote"), "claim": fact.get("claim")}
-    json.dump(report, open(rp, "w"), indent=1, ensure_ascii=False)
+        if st not in ("verified", "close"):
+            print(f"  {st:9} {slug}:{fact['id']}  {fact.get('url','')[:90]}")
     by = {}
     for (slug, _), (st, _) in zip(jobs, res):
         by.setdefault(slug, {}).setdefault(st, 0)

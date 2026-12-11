@@ -113,10 +113,72 @@
     };
     at(keys[keys.length - 1]);
   }
-  var charts = document.querySelectorAll('.chart');
-  charts.forEach(drawChart);
+  // latest value and change, under each chart
+  function stats(box) {
+    var st = box.parentNode.querySelector('.stats');
+    if (!st || st.dataset.done) return;
+    var spec = JSON.parse(box.querySelector('script').textContent);
+    var s = spec.series[0], pts = s.points.filter(function (p) { return p[1] != null; });
+    if (pts.length < 3) return;
+    var last = pts[pts.length - 1], lab = function (p) { return p[2] || p[0]; };
+    var pct = (spec.unit || '').toLowerCase().indexOf('percent') === 0;
+    function chg(p) {
+      if (pct) { var d = last[1] - p[1]; return (d > 0 ? '+' : d < 0 ? '−' : '') + (Math.round(Math.abs(d) * 10) / 10) + ' pts'; }
+      if (!p[1]) return '';
+      var r = (last[1] - p[1]) / Math.abs(p[1]) * 100;
+      return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(Math.abs(r) < 10 ? 1 : 0) + '%';
+    }
+    var out = '<div>' + (spec.series.length > 1 ? esc(s.label) + ', ' : '') + 'latest (' + esc(lab(last)) + ')<b>' + fmt(last[1], spec.unit) + '</b></div>';
+    var prev = pts[pts.length - 2];
+    out += '<div>Change since ' + esc(lab(prev)) + '<b>' + chg(prev) + '</b></div>';
+    var yearly = !last[2] && last[0] > 1800;
+    [5, 10, 20].forEach(function (n) {
+      var t = yearly ? pts.filter(function (p) { return p[0] === last[0] - n; })[0] : null;
+      if (t) out += '<div>Since ' + esc(lab(t)) + '<b>' + chg(t) + '</b></div>';
+    });
+    var first = pts[0];
+    if (yearly && last[0] - first[0] > 20) out += '<div>Since ' + esc(lab(first)) + '<b>' + chg(first) + '</b></div>';
+    st.innerHTML = out;
+    st.dataset.done = 1;
+  }
+  var charts = [].slice.call(document.querySelectorAll('.chart'));
+  function visible(c) { return c.offsetParent !== null; }
+  charts.forEach(function (c) { if (visible(c)) { drawChart(c); stats(c); } });
   var rt;
-  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { charts.forEach(drawChart); }, 150); });
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { charts.filter(visible).forEach(drawChart); }, 150); });
+
+  // measure picker
+  document.querySelectorAll('.mpick').forEach(function (mp) {
+    var tabs = [].slice.call(mp.querySelectorAll('button'));
+    tabs.forEach(function (t) {
+      t.addEventListener('click', function () {
+        tabs.forEach(function (x) {
+          var on = x === t, pane = document.getElementById(x.getAttribute('aria-controls'));
+          x.setAttribute('aria-selected', on ? 'true' : 'false');
+          pane.hidden = !on;
+          if (on) { var c = pane.querySelector('.chart'); drawChart(c); stats(c); }
+        });
+      });
+    });
+  });
+
+  // benchmarks table: sort by a column
+  var bt = document.getElementById('bench');
+  if (bt) bt.querySelectorAll('th.sort button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var th = b.parentNode, col = +th.dataset.col, body = bt.tBodies[0];
+      var desc = !(th.classList.contains('on') && th.dataset.dir === 'd');
+      bt.querySelectorAll('th.sort').forEach(function (x) { x.classList.remove('on'); });
+      th.classList.add('on'); th.dataset.dir = desc ? 'd' : 'a';
+      var rows = [].slice.call(body.rows);
+      rows.sort(function (r1, r2) {
+        var a = r1.cells[col].dataset.v, c = r2.cells[col].dataset.v;
+        if (a === '') return 1; if (c === '') return -1;
+        return desc ? c - a : a - c;
+      });
+      rows.forEach(function (r) { body.appendChild(r); });
+    });
+  });
 
   // ---- board: highlight one holder ----
   var board = document.querySelector('.board');

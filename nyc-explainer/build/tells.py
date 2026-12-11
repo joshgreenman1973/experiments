@@ -36,12 +36,15 @@ def walk(o, path=""):
 
 def main():
     want = set(sys.argv[1:])
-    d0 = os.path.join(ROOT, "data", "issues")
     tot = {}
-    for f in sorted(os.listdir(d0)):
-        if not f.endswith(".json"): continue
-        d = json.load(open(os.path.join(d0, f), encoding="utf-8"))
+    files = [os.path.join(ROOT, "data", sub, f) for sub in ("issues", "explainers")
+             for f in sorted(os.listdir(os.path.join(ROOT, "data", sub))) if f.endswith(".json")]
+    for fp in files:
+        f = os.path.basename(fp)
+        d = json.load(open(fp, encoding="utf-8"))
         for path, s in walk(d):
+            if path.startswith(("facts", "go_deeper", "chart.source", "more_charts")) or ".source_" in path or path.endswith(("url", "method")):
+                continue
             t = LINK.sub(lambda m: m.group(1), s)
             for n, rx in P:
                 if want and n not in want: continue
