@@ -50,14 +50,14 @@ table.h.two{max-width:620px}
 <div class="strip"><span>Census Bureau, Bureau of Labor Statistics, New York State and OpenStreetMap</span><span id="built"></span></div>
 <header class="head">
   <h1>Caffeine vs. alcohol</h1>
-  <p class="finding">People spent an estimated <span id="f-alc"></span> billion on alcohol in New York City in 2022, between two and five times what they spent on coffee.</p>
+  <p class="finding">People spent an estimated <span id="f-alc"></span> billion on alcohol in New York City in 2022, roughly two and a half to five and a half times what they spent on coffee.</p>
   <p class="lede">The coffee estimate runs from <span id="f-lo"></span> billion to <span id="f-hi"></span> billion. The range is wide because federal sales figures combine coffee with tea, soda, juice and other drinks without alcohol. But coffee and snack shops had twice as many jobs as bars in 2025.</p>
 </header>
 
 <section class="fig" id="money">
   <p class="figcap"><span><b>Estimated sales in New York City, 2022.</b> Each square is $10 million.</span></p>
   <div id="units"></div>
-  <p class="note">Hotels are Manhattan only, because the Census Bureau withholds hotel sales in the other boroughs. Store totals leave out convenience stores in the Bronx and Staten Island, and all warehouse clubs outside Queens, for the same reason. Home coffee applies the average U.S. household’s spending to the city’s households.</p>
+  <p class="note">Home coffee applies the average U.S. household’s spending to the city’s households. Sellers with no employees are self-employed people who reported sales on their tax returns.</p>
 </section>
 
 <section class="sec" id="hours">
@@ -100,16 +100,17 @@ table.h.two{max-width:620px}
 <section class="sec" id="gaps">
   <h2>Missing from the totals</h2>
   <ul class="gaps">
-    <li>Coffee from street carts, delis and convenience stores. The Census Bureau either withholds those sales or combines drinks with prepared food.</li>
+    <li>Cups of coffee from delis, groceries and convenience stores. The Census Bureau combines those sales with prepared food or leaves them blank.</li>
     <li>Coffee sold at hotels, arenas and catered events, which is also combined with food.</li>
-    <li>Businesses with no employees, and orders shipped from outside the city.</li>
-    <li>Energy drinks, soda and bottled tea from stores.</li>
-  </ul>
+    <li>Most street cart sales. Carts are in the high coffee figure, but only to the extent their owners reported sales on tax returns.</li>
+    <li>Coffee bought by offices, and alcohol or coffee shipped from outside the city.</li>
+    <li><span id="bottled"></span></li>
+</ul>
   <p class="say" style="margin-top:18px">A federal household survey points to a lower alcohol figure. Households across the New York metropolitan area, which is far larger than the city, <a href="https://www.bls.gov/regions/midwest/data/consumerexpenditures_selectedareas_table.htm">reported spending</a> an average of $851 a year on alcohol in 2023–24, or about $6 billion in all. The survey leaves out spending here by visitors, and people may underreport what they spend on alcohol.</p>
 </section>
 
 <footer class="foot">
-  <p style="max-width:78ch;margin:0 0 10px">Sales: <a href="https://www.census.gov/programs-surveys/economic-census.html">2022 Economic Census</a>. Home coffee: <a href="https://www.bls.gov/cex/">Consumer Expenditure Surveys</a>, 2022, and <a href="https://data.census.gov/table/ACSDT1Y2022.B11001?g=160XX00US3651000">city households</a>, 2022. Jobs and pay: <a href="https://www.bls.gov/cew/">Quarterly Census of Employment and Wages</a>. Taxable sales: <a href="https://data.ny.gov/d/ny73-2j3u">New York State</a>. Hours: <a href="https://joshgreenman1973.github.io/nyc-open-sign/">Open Sign</a>, from © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
+  <p style="max-width:78ch;margin:0 0 10px">Sales: <a href="https://www.census.gov/programs-surveys/economic-census.html">2022 Economic Census</a> and <a href="https://www.census.gov/programs-surveys/nonemployer-statistics.html">Nonemployer Statistics</a>, 2022. Home coffee: <a href="https://www.bls.gov/cex/">Consumer Expenditure Surveys</a>, 2022, and <a href="https://data.census.gov/table/ACSDT1Y2022.B11001?g=160XX00US3651000">city households</a>, 2022. Jobs and pay: <a href="https://www.bls.gov/cew/">Quarterly Census of Employment and Wages</a>. Taxable sales: <a href="https://data.ny.gov/d/ny73-2j3u">New York State</a>. Hours: <a href="https://joshgreenman1973.github.io/nyc-open-sign/">Open Sign</a>, from © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
   <p style="margin:0"><a href="https://github.com/joshgreenman1973/experiments/blob/main/nyc-caffeine-alcohol/methodology.md">Methodology</a> · <a href="data.json">Data</a> · By Josh Greenman</p>
 </footer>
 </div>
@@ -125,19 +126,22 @@ const clock=h=>{const i=((h%48)+48)%48,H=i>>1;if(i===0)return'midnight';if(i===2
 fetch('data.json').then(r=>{if(!r.ok)throw r.status;return r.json()}).then(go).catch(()=>{$('units').textContent='The data didn’t load. Try refreshing the page.'});
 
 function go(D){
-  const S=Object.fromEntries(D.sales.map(r=>[r.code,r])), T=D.totals, sum=(...c)=>c.reduce((a,k)=>a+S[k].alcohol,0);
+  const S=Object.fromEntries(D.sales.map(r=>[r.name,r])), T=D.totals, sum=(...c)=>c.reduce((a,k)=>a+S[k].alcohol,0);
   $('f-alc').textContent=bn(T.alcohol_total);$('f-lo').textContent=bn(T.coffee_low);$('f-hi').textContent=bn(T.coffee_high);
   $('built').textContent='Figures from 2013 to 2026';
 
   /* ---- squares ---- */
   const groups=[
     {t:`Alcohol: about ${bn(T.alcohol_total)} billion`,c:'alc',r:[
-      ['Restaurants',sum('722511','722513','722515')],['Bars and nightclubs',sum('722410')],
-      ['Arenas, theaters and concessions',sum('71','722310')],['Manhattan hotels, and caterers',sum('721110','722320')],
-      ['Liquor stores',sum('445320')],['Supermarkets and delis',sum('445110')],['Other stores',sum('445131','457110','456110','455211')]]},
+      ['Restaurants',sum('Full-service restaurants','Limited-service restaurants','Coffee and snack shops')],['Bars and nightclubs',sum('Bars and nightclubs')],
+      ['Arenas, theaters and concessions',sum('Arenas, theaters, gyms and other venues','Concession and food service contractors','Movie theaters')],
+      ['Hotels, caterers and social clubs',sum('Hotels','Caterers','Social and civic clubs')],
+      ['Liquor stores',sum('Liquor stores')],['Supermarkets and delis',sum('Supermarkets and delis')],
+      ['Other stores',sum('Convenience stores and vending','Warehouse clubs and general stores','General stores in Manhattan','Gas stations with stores','Pharmacies','Specialty food shops')],
+      ['Sellers with no employees',T.alcohol.self]]},
     {t:`Coffee: ${bn(T.coffee_low)} billion to ${bn(T.coffee_high)} billion`,c:'cof',r:[
-      ['Drinks at coffee and snack shops',T.coffee_out_low],['Coffee made at home',T.coffee_home],
-      ['Other drinks without alcohol',T.coffee_out_high-T.coffee_out_low,1,'at bars and restaurants; an unknown share is coffee']]}];
+      ['Drinks at coffee and snack shops',T.coffee_shops],['Coffee made at home',T.coffee_home],
+      ['Other drinks without alcohol',T.other_prepared,1,'at bars, restaurants and carts; an unknown share is coffee']]}];
   function units(){
     const box=$('units');box.innerHTML='';
     const w=box.clientWidth, side=w>=800, aw=side?w-272:w, rows=side?4:8;
@@ -224,16 +228,18 @@ function go(D){
   /* ---- estimate table ---- */
   const sh=v=>(v*100).toFixed(1)+'%',sec={out:'Bars and restaurants',venue:'Venues, hotels and events',store:'Stores'};
   $('est').innerHTML='<thead><tr><th>Business type, 2022</th><th class="n">City sales</th><th class="n">From alcohol, statewide</th><th class="n">City alcohol estimate</th></tr></thead><tbody>'+
-    ['out','venue','store'].map(c=>D.sales.filter(r=>r.channel===c).map(r=>`<tr><td>${r.name}${r.withheld.length?`<small>Leaves out ${list(r.withheld)}</small>`:''}</td><td class="n">${Ms(r.city_sales)}</td><td class="n">${sh(r.alcohol_share)}</td><td class="n">${Ms(r.alcohol)}</td></tr>`).join('')+
+    ['out','venue','store'].map(c=>D.sales.filter(r=>r.channel===c).map(r=>`<tr><td>${r.name}${r.withheld.length?`<small>Leaves out ${list(r.withheld)}; uses the national share</small>`:''}</td><td class="n">${Ms(r.city_sales)}</td><td class="n">${sh(r.alcohol_share)}</td><td class="n">${Ms(r.alcohol)}</td></tr>`).join('')+
       `<tr class="tot"><td>${sec[c]}</td><td></td><td></td><td class="n">${Ms(T.alcohol[c])}</td></tr>`).join('')+
+    `<tr><td>Sellers with no employees<small>Mostly liquor stores, restaurants and bars</small></td><td class="n"></td><td class="n">varies</td><td class="n">${Ms(T.alcohol.self)}</td></tr>`+
     `<tr class="tot"><td>All alcohol</td><td></td><td></td><td class="n">${Ms(T.alcohol_total)}</td></tr></tbody>`;
   function list(a){a=['Bronx','Brooklyn','Manhattan','Queens','Staten Island'].filter(x=>a.includes(x)).map(x=>x==='Bronx'?'the Bronx':x);return a.length>1?a.slice(0,-1).join(', ')+' and '+a.at(-1):a[0]}
-  $('est-note').textContent='“Arenas, theaters, clubs and other venues” covers what those places sell themselves; many hire concession companies, which are counted on the next row along with company cafeterias and airline caterers. Nightclubs are counted with bars.';
-  const cs2=S['722515'];
-  $('cof-say').textContent=`The low coffee figure adds two parts. Drinks without alcohol made up ${sh(cs2.nonalc_share)} of sales at coffee and snack shops statewide in 2022, which comes to ${M(cs2.nonalc)} in the city. The average U.S. household spent $${n0(D.home.per_household)} on coffee for home that year; multiplied by the city’s ${n0(D.home.households)} households, that’s ${M(D.home.total)}. The high figure adds every drink without alcohol sold at bars and restaurants, ${M(T.coffee_out_high-T.coffee_out_low)} in all.`;
+  $('est-note').textContent='The Census Bureau leaves a figure blank when it could reveal what a single company earned. That happens with hotels outside Manhattan and with warehouse clubs in most boroughs, so those rows use a broader published category instead, such as all lodging. Department stores and warehouse clubs in Manhattan are still missing. “Arenas, theaters, gyms and other venues” covers what those places sell themselves. Many hire concession companies, which are on the next row along with company cafeterias and airline caterers.';
+  const cs2=S['Coffee and snack shops'];
+  $('cof-say').textContent=`The low coffee figure adds two parts. Drinks without alcohol made up ${sh(cs2.nonalc_share)} of sales at coffee and snack shops statewide in 2022, which comes to ${M(T.coffee_shops)} in the city, including shops with no employees. The average U.S. household spent $${n0(D.home.per_household)} on coffee for home that year; multiplied by the city’s ${n0(D.home.households)} households, that’s ${M(D.home.total)}. The high figure adds every drink without alcohol sold at bars, restaurants, carts and food trucks, ${M(T.other_prepared)} in all.`;
 
   const tie=n=>{for(const c of n.childNodes){if(c.nodeType===3)c.data=c.data.replace(/(\d) (billion|million|a\.m\.|p\.m\.)/g,'$1\u00a0$2').replace(/New York/g,'New\u00a0York');else if(!/^(SCRIPT|svg|STYLE)$/.test(c.nodeName))tie(c)}};
   document.querySelectorAll('#f-alc,#f-lo,#f-hi').forEach(e=>{const t=e.nextSibling;t.data=t.data.replace(/^ /,'\u00a0')});
+  $('bottled').textContent=`Soda, water, juice, energy drinks and bottled coffee and tea from stores, estimated at ${M(T.bottled)} in 2022. The figures don’t say how much of that had caffeine.`;
   const all=()=>{units();hours();dj();dt()};all();tie(document.body);
   let w=innerWidth,t;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;clearTimeout(t);t=setTimeout(all,120)}});
 }

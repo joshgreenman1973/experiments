@@ -13,37 +13,50 @@ For each type of business:
 
     city alcohol estimate = city sales × (statewide alcohol sales ÷ statewide total sales)
 
-| Group | Business types (industry code) | Product lines counted as alcohol |
+Product lines counted as alcohol are 7000050000 (served for immediate consumption) and 5000300000 (sold to take home). Concession and food service contractors also use 7000055009 (alcohol under long-term contract), and caterers use 7000060015 (alcohol for catered events) and 7000055009.
+
+| Group | Business types (industry code) | Estimate |
 |---|---|---|
-| Bars and restaurants | Bars and nightclubs (722410), full-service restaurants (722511), limited-service restaurants (722513), coffee and snack shops (722515) | 7000050000, alcohol served for immediate consumption |
-| Venues, hotels and events | Arts, entertainment and recreation (71), hotels (721110) | 7000050000 |
-| | Food service contractors, including concessions (722310) | 7000055009, alcohol under long-term contract |
-| | Caterers (722320) | 7000060015, 7000055009 and 7000050000 |
-| Stores | Liquor stores (445320), supermarkets and other grocers (445110), convenience stores (445131), gas stations with stores (457110), pharmacies (456110), warehouse clubs (455211) | 5000300000, retail alcohol |
+| Bars and restaurants | Bars and nightclubs (722410), full-service restaurants (722511), limited-service restaurants (722513), coffee and snack shops (722515) | $4.75 billion |
+| Venues, hotels and events | Arts, entertainment and recreation (71), food service contractors, including concessions (722310), hotels (721110), caterers (722320), social and civic clubs (813410), movie theaters (512131) | $788 million |
+| Stores | Liquor stores (445320), supermarkets and other grocers (445110), convenience stores and vending (44513), warehouse clubs and other general merchandise (455), gas stations with stores (457110), pharmacies (456110), specialty food shops (4452) | $2.93 billion |
+| Sellers with no employees | See below | $107 million |
+| All | | $8.58 billion |
+
+**Figures the Census Bureau withholds.** The bureau leaves a county's figure blank when it could reveal an individual business's sales. Where a broader category is published, it is used instead:
+
+- Hotels outside Manhattan use all lodging (721) in those boroughs, which is nearly all hotels.
+- Convenience stores use convenience stores and vending together (44513), which is published for all five boroughs.
+- Warehouse clubs, department stores and general stores outside Manhattan use all general merchandise (455). In Manhattan, department stores would distort that category, so only its other general stores (455219) are counted, and its warehouse clubs and department stores are missing.
+- Movie theaters leave out the Bronx and Staten Island. Their alcohol share is national, because no state share is published.
+
+**Sellers with no employees.** The Economic Census covers businesses with paid employees. [Nonemployer Statistics](https://www.census.gov/programs-surveys/nonemployer-statistics.html) for 2022 adds self-employed sellers, based on sales reported on tax returns. Their sales are multiplied by the same alcohol shares: bars (7224), full-service restaurants (722511), coffee and snack shops (722515), liquor stores (4453), and grocery and convenience stores (4451). Carts, trucks and caterers (7223) use the national share for mobile food. Sales that weren't reported aren't included.
 
 Assumptions and limits:
 
 - The method assumes city businesses sell the same mix as the same type of business statewide. City businesses make up a large part of each state total, but their mix could differ.
 - The assumption is weakest for arts, entertainment and recreation, where Broadway, team offices, gyms and golf courses share one statewide alcohol percentage, and for food service contractors, which include company cafeterias and airline caterers.
-- The Census Bureau withholds some county figures to protect individual businesses. Hotels cover Manhattan only. Convenience stores leave out the Bronx and Staten Island. Warehouse clubs cover Queens only. Nothing was filled in, so those rows are too low.
-- Drinks served at liquor stores, groceries and convenience stores are left out. So is alcohol sold at department stores, specialty food shops, cafeterias and other small categories.
-- The census covers businesses with paid employees.
+- Cafeterias and a few other types with very small or unreliable alcohol figures are left out. So are brewery, winery and distillery taprooms, which have no published city sales, and alcohol shipped from outside the city.
 - Product figures are estimated from a sample. Sampling error on the alcohol total is about $110 million (one standard error, treating each row as independent). Uncertainty from the same-mix assumption is larger and can't be measured with these tables.
 
-As a check, liquor stores' estimated $2.11 billion for 2022 is close to the $2.05 billion and $1.98 billion in taxable sales New York State reports for the tax years that began in March 2021 and March 2022.
+As a check, the $2.12 billion estimated for liquor stores with employees in 2022 is close to the $2.05 billion and $1.98 billion in taxable sales New York State reports for the tax years that began in March 2021 and March 2022.
+
+The city also has its own excise tax on beer and liquor. No published breakdown of the volume taxed in the city was found, so it isn't used as a check.
 
 ## Coffee sales, 2022
 
 The Economic Census has no separate line for coffee. The low and high figures bracket it:
 
-- **Low, $1.57 billion:** drinks without alcohol at coffee and snack shops ($1.13 billion), plus coffee for home ($438 million).
-- **High, $3.34 billion:** the low figure plus all drinks without alcohol at bars, full-service restaurants and limited-service restaurants ($1.77 billion).
+- **Low, $1.58 billion:** prepared drinks without alcohol at coffee and snack shops ($1.14 billion), plus coffee for home ($438 million).
+- **High, $3.38 billion:** the low figure plus all prepared drinks without alcohol at bars, restaurants, carts and food trucks ($1.81 billion).
 
-Drinks without alcohol are product lines 7000025006, 7000025012, 7000025018, 7000025024 and 7000025033, with the same city-sales-times-state-share method.
+Prepared drinks without alcohol are product lines 7000025006, 7000025012, 7000025018, 7000025024 and 7000025033, with the same city-sales-times-share method. Both figures include sellers with no employees.
 
 Coffee for home is the average U.S. household's spending on coffee in 2022 ($130, Bureau of Labor Statistics series `CXUCOFFEELB0101M`, the latest year available in that series) times the city's 3,373,039 households (2022 American Community Survey, table B11001). It assumes city households spend the national average.
 
-The two figures are reasonable brackets, not firm limits. The low one includes tea, juice and soda sold at coffee shops, and both leave out coffee from street carts, groceries' prepared counters, convenience stores, hotels, arenas and caterers, because those sales are withheld or combined with food.
+The two figures are reasonable brackets, not firm limits. The low one includes tea, juice and soda sold at coffee shops, and both leave out cups of coffee from delis, groceries, convenience stores, hotels, arenas and caterers, because those sales are left blank or combined with food. Carts run by businesses with employees are also left out of the coffee figures; their sales are small in this census.
+
+Bottled drinks without alcohol from stores (5000250000) are reported separately and not counted as coffee. They come to $2.07 billion, including water and juice.
 
 ## Opening hours
 

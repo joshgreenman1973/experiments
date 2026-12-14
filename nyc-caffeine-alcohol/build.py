@@ -29,56 +29,101 @@ def census(ds, params, year=2022):
 
 
 # ---------------------------------------------------------------- sales, 2022
-ALC_ON, ALC_STORE = ['7000050000'], ['5000300000']
-NONALC = ['7000025006', '7000025012', '7000025018', '7000025024', '7000025033']
-# code, name, channel, alcohol product lines, count prepared nonalcoholic drinks?
+SERVED, TAKEHOME = ['7000050000'], ['5000300000']
+BOTH = SERVED + TAKEHOME
+PREPARED = ['7000025006', '7000025012', '7000025018', '7000025024', '7000025033']
+BOTTLED = ['5000250000']
+ALL = list(COUNTIES)
+OUTER = [c for c in ALL if c != '061']
+# name, channel, share taken from these business types, city sales from [(type, counties)],
+# alcohol product lines, count prepared drinks without alcohol?, geography of the share
 TYPES = [
-    ('722410', 'Bars and nightclubs', 'out', ALC_ON, True),
-    ('722511', 'Full-service restaurants', 'out', ALC_ON, True),
-    ('722513', 'Limited-service restaurants', 'out', ALC_ON, True),
-    ('722515', 'Coffee and snack shops', 'out', ALC_ON, True),
-    ('71', 'Arenas, theaters, clubs and other venues', 'venue', ALC_ON, False),
-    ('722310', 'Concession and food service contractors', 'venue', ['7000055009'], False),
-    ('721110', 'Hotels', 'venue', ALC_ON, False),
-    ('722320', 'Caterers', 'venue', ['7000060015', '7000055009'] + ALC_ON, False),
-    ('445320', 'Liquor stores', 'store', ALC_STORE, False),
-    ('445110', 'Supermarkets and delis', 'store', ALC_STORE, False),
-    ('445131', 'Convenience stores', 'store', ALC_STORE, False),
-    ('457110', 'Gas stations with stores', 'store', ALC_STORE, False),
-    ('456110', 'Pharmacies', 'store', ALC_STORE, False),
-    ('455211', 'Warehouse clubs', 'store', ALC_STORE, False),
+    ('Bars and nightclubs', 'out', ['722410'], [('722410', ALL)], BOTH, True, 'NY'),
+    ('Full-service restaurants', 'out', ['722511'], [('722511', ALL)], BOTH, True, 'NY'),
+    ('Limited-service restaurants', 'out', ['722513'], [('722513', ALL)], BOTH, True, 'NY'),
+    ('Coffee and snack shops', 'out', ['722515'], [('722515', ALL)], BOTH, True, 'NY'),
+    ('Arenas, theaters, gyms and other venues', 'venue', ['71'], [('71', ALL)], BOTH, False, 'NY'),
+    ('Concession and food service contractors', 'venue', ['722310'], [('722310', ALL)], ['7000055009'] + SERVED, False, 'NY'),
+    # outside Manhattan, hotel sales are withheld; all lodging is published and is nearly all hotels
+    ('Hotels', 'venue', ['721110'], [('721110', ['061']), ('721', OUTER)], BOTH, False, 'NY'),
+    ('Caterers', 'venue', ['722320'], [('722320', ALL)], ['7000060015', '7000055009'] + BOTH, False, 'NY'),
+    ('Social and civic clubs', 'venue', ['813410'], [('813410', ALL)], BOTH, False, 'NY'),
+    ('Movie theaters', 'venue', ['512131'], [('512131', ALL)], BOTH, False, 'US'),
+    ('Liquor stores', 'store', ['445320'], [('445320', ALL)], BOTH, False, 'NY'),
+    ('Supermarkets and delis', 'store', ['445110'], [('445110', ALL)], BOTH, False, 'NY'),
+    # vending is included because convenience stores alone are withheld in two boroughs
+    ('Convenience stores and vending', 'store', ['445131', '445132'], [('44513', ALL)], BOTH, False, 'NY'),
+    # Manhattan clubs and department stores are withheld; only its other general stores are counted
+    ('Warehouse clubs and general stores', 'store', ['455110', '455211', '455219'], [('455', OUTER)], BOTH, False, 'NY'),
+    ('General stores in Manhattan', 'store', ['455219'], [('455219', ['061'])], BOTH, False, 'NY'),
+    ('Gas stations with stores', 'store', ['457110'], [('457110', ALL)], BOTH, False, 'NY'),
+    ('Pharmacies', 'store', ['456110'], [('456110', ALL)], BOTH, False, 'NY'),
+    ('Specialty food shops', 'store', ['4452'], [('4452', ALL)], BOTH, False, 'NY'),
 ]
+# businesses with no employees: name, nonemployer code, business types the share comes from
+SELF = [
+    ('Bars', '7224', ['722410'], 'NY'), ('Full-service restaurants', '722511', ['722511'], 'NY'),
+    ('Coffee and snack shops', '722515', ['722515'], 'NY'), ('Carts, trucks and caterers', '7223', ['722330'], 'US'),
+    ('Liquor stores', '4453', ['445320'], 'NY'), ('Grocery and convenience stores', '4451', ['445110', '445131', '445132'], 'NY'),
+]
+_cache = {}
+
+
+def products(code, geo):
+    """{product line: (sales, flag, sampling error %)} in $1,000s"""
+    if (code, geo) not in _cache:
+        g = 'state:36' if geo == 'NY' else 'us:1'
+        r = census('ecnnapcsind', [('get', 'NAPCS2022,NAPCSDOL,NAPCSDOL_F,NAPCSDOL_CV'), ('for', g), ('NAICS2022', code)])
+        _cache[code, geo] = {x[0]: (float(x[1]), x[2], float(x[3] or 0)) for x in r[1:]}
+    return _cache[code, geo]
+
+
+def share(codes, lines, geo):
+    """(share of sales, standard error, lines withheld)"""
+    tot = sum(products(c, geo)['0000000000'][0] for c in codes)
+    v = [products(c, geo)[l] + (f'{c}:{l}',) for c in codes for l in lines if l in products(c, geo)]
+    return (sum(x[0] for x in v) / tot, sum((x[0] * x[2] / 100) ** 2 for x in v) ** .5 / tot, [x[3] for x in v if x[1] == 'D'])
+
+
+def city_sales(code, counties):
+    r = census('ecnbasic', [('get', 'RCPTOT,RCPTOT_F'), ('for', 'county:' + ','.join(COUNTIES)), ('in', 'state:36'), ('NAICS2022', code)])
+    rows = {}
+    for x in r[1:]:
+        if x[-1] in rows: raise RuntimeError(f'{code}: more than one row for county {x[-1]}')
+        rows[x[-1]] = x
+    ok = [c for c in counties if c in rows and rows[c][1] != 'D']
+    return sum(int(rows[c][0]) for c in ok) * 1000, [COUNTIES[c] for c in counties if c not in ok]
 
 
 def sales():
-    rows = []
-    for code, name, ch, lines, na in TYPES:
-        st = census('ecnnapcsind', [('get', 'NAPCS2022,NAPCSDOL,NAPCSDOL_F,NAPCSDOL_CV'), ('for', 'state:36'), ('NAICS2022', code)])
-        d = {r[0]: (float(r[1]), r[2], float(r[3] or 0)) for r in st[1:]}
-        total = d['0000000000'][0]
-        co = census('ecnbasic', [('get', 'ESTAB,RCPTOT,RCPTOT_F'), ('for', 'county:' + ','.join(COUNTIES)), ('in', 'state:36'), ('NAICS2022', code)])
-        city, withheld, seen = 0, [], set()
-        for r in co[1:]:
-            c = r[-1]
-            if c in seen: raise RuntimeError(f'{code}: more than one row for county {c}')
-            seen.add(c)
-            if r[2] == 'D': withheld.append(COUNTIES[c])
-            else: city += int(r[1])
-        withheld += [COUNTIES[c] for c in COUNTIES if c not in seen]
-        if lines[0] not in d or d[lines[0]][1] == 'D': raise RuntimeError(f'{code}: alcohol line missing or withheld')
-        alc = sum(d[l][0] for l in lines if l in d)
-        se = sum((d[l][0] * d[l][2] / 100) ** 2 for l in lines if l in d) ** .5
-        row = dict(code=code, name=name, channel=ch, city_sales=city * 1000, withheld=withheld,
-                   state_sales=total * 1000, state_alcohol=alc * 1000,
-                   alcohol_share=alc / total, alcohol=city * 1000 * alc / total, alcohol_se=city * 1000 * se / total)
+    out = []
+    for name, ch, codes, parts, lines, na, geo in TYPES:
+        city, withheld = 0, []
+        for code, counties in parts:
+            v, w = city_sales(code, counties); city += v; withheld += w
+        a, se, hid = share(codes, lines, geo)
+        row = dict(name=name, channel=ch, codes=codes, city_sales=city, withheld=withheld, geo=geo,
+                   alcohol_share=a, alcohol=city * a, alcohol_se=city * se, lines_withheld=hid)
         if na:
-            n = sum(d[l][0] for l in NONALC if l in d)
-            row.update(nonalc_share=n / total, nonalc=city * 1000 * n / total)
-            row['nonalc_withheld_lines'] = [l for l in NONALC if l in d and d[l][1] == 'D']
-        rows.append(row)
-        print(f"{name:44} city ${city/1e3:9,.0f}M  alcohol {row['alcohol_share']:6.2%} ${row['alcohol']/1e6:7,.0f}M"
-              f"  nonalc ${row.get('nonalc', 0)/1e6:6,.0f}M  withheld {withheld} {row.get('nonalc_withheld_lines','')}")
-    return rows
+            n, _, nh = share(codes, PREPARED, geo); row.update(nonalc_share=n, nonalc=city * n, nonalc_withheld=nh)
+        if ch == 'store':
+            row['bottled'] = city * share(codes, BOTTLED, geo)[0]
+        out.append(row)
+        print(f"{name:42} ${city/1e6:9,.0f}M  {a:7.2%} alcohol ${row['alcohol']/1e6:7,.1f}M (se {row['alcohol_se']/1e6:.0f})"
+              f"  prepared ${row.get('nonalc', 0)/1e6:6,.0f}M  bottled ${row.get('bottled', 0)/1e6:6,.0f}M  withheld {withheld} {hid}")
+    return out
+
+
+def self_employed():
+    out = []
+    for name, code, codes, geo in SELF:
+        r = census('nonemp', [('get', 'NESTAB,NRCPTOT'), ('for', 'county:' + ','.join(COUNTIES)), ('in', 'state:36'), ('NAICS2022', code), ('LFO', '001')])
+        if len(r) != 6: raise RuntimeError(f'nonemployer {code}: expected five counties')
+        city, n = sum(int(x[1]) for x in r[1:]) * 1000, sum(int(x[0]) for x in r[1:])
+        a, p = share(codes, BOTH, geo)[0], share(codes, PREPARED, geo)[0]
+        out.append(dict(name=name, code=code, sellers=n, city_sales=city, alcohol=city * a, nonalc=city * p if code.startswith('722') else 0))
+        print(f"  no employees: {name:32} {n:6,} sellers ${city/1e6:6,.0f}M  alcohol ${city*a/1e6:5,.1f}M  prepared ${out[-1]['nonalc']/1e6:5,.1f}M")
+    return out
 
 
 def home_coffee():
@@ -146,14 +191,16 @@ def hours():
 
 
 if __name__ == '__main__':
-    out = dict(built=datetime.date.today().isoformat(), sales=sales(), home=home_coffee(), jobs=jobs(), tax=taxable(), hours=hours())
+    out = dict(built=datetime.date.today().isoformat(), sales=sales(), self=self_employed(), home=home_coffee(), jobs=jobs(), tax=taxable(), hours=hours())
     a = {c: sum(r['alcohol'] for r in out['sales'] if r['channel'] == c) for c in ('out', 'venue', 'store')}
-    lo = next(r['nonalc'] for r in out['sales'] if r['code'] == '722515')
-    hi = sum(r.get('nonalc', 0) for r in out['sales'])
-    out['totals'] = dict(alcohol=a, alcohol_total=sum(a.values()),
-                         alcohol_se=sum(r['alcohol_se'] ** 2 for r in out['sales']) ** .5,
-                         coffee_out_low=lo, coffee_out_high=hi, coffee_home=out['home']['total'],
-                         coffee_low=lo + out['home']['total'], coffee_high=hi + out['home']['total'])
+    a['self'] = sum(r['alcohol'] for r in out['self'])
+    shop = next(r for r in out['sales'] if r['name'] == 'Coffee and snack shops')['nonalc']
+    shop += next(r for r in out['self'] if r['name'] == 'Coffee and snack shops')['nonalc']
+    every = sum(r.get('nonalc', 0) for r in out['sales']) + sum(r['nonalc'] for r in out['self'])
+    home = out['home']['total']
+    out['totals'] = dict(alcohol=a, alcohol_total=sum(a.values()), alcohol_se=sum(r['alcohol_se'] ** 2 for r in out['sales']) ** .5,
+                         coffee_shops=shop, other_prepared=every - shop, coffee_home=home, coffee_low=shop + home, coffee_high=every + home,
+                         bottled=sum(r.get('bottled', 0) for r in out['sales']))
     assert 5e9 < out['totals']['alcohol_total'] < 12e9
     json.dump(out, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data.json'), 'w'), separators=(',', ':'))
-    print(json.dumps(out['totals'], indent=1)); print(out['tax']); print(out['hours']['generated'], out['hours']['keys'], out['hours']['coffee_n'], out['hours']['bars_n'])
+    print(json.dumps(out['totals'], indent=1))
