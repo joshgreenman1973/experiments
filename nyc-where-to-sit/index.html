@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Where you can sit down</title>
-<meta name="description" content="A walk-time map of every public seat New York City records: benches, bus shelters, plazas, privately owned public spaces and parks. 18 percent of the land where New Yorkers live is more than a five-minute walk from one.">
+<meta name="description" content="A walk-time map of New York City’s public seats: city benches, bus shelters, plazas and parks, plus 19,172 benches mapped by OpenStreetMap volunteers. 15 percent of the land where New Yorkers live is more than a five-minute walk from one.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet">
@@ -84,13 +84,13 @@
 <body>
 <div class="sheet">
   <div class="strip">
-    <span>New York City Department of Transportation, City Planning and Parks data on NYC Open Data</span>
-    <span>Fetched Nov. 6, 2026</span>
+    <span>New York City Department of Transportation, City Planning and Parks data on NYC Open Data; park benches from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, including <a href="https://www.beta.nyc/mapping-for-equity/">BetaNYC’s Mapping for Equity</a></span>
+    <span>Fetched Dec. 15, 2026</span>
   </div>
 
   <header class="head">
     <h1>Where you can sit down</h1>
-    <p class="finding" id="finding">Count every bench, bus shelter, plaza and park the city records, and 18 percent of the land where New Yorkers live is more than a five-minute walk from a place to sit. On Staten Island it is 47 percent.</p>
+    <p class="finding" id="finding">Count every bench, bus shelter, plaza and park the city records, plus the benches volunteers have mapped, and 15 percent of the land where New Yorkers live is more than a five-minute walk from a place to sit. On Staten Island it is 37 percent.</p>
     <p class="lede" id="lede1">Loading the seat inventory…</p>
     <p class="lede" id="lede2"></p>
   </header>
@@ -101,6 +101,7 @@
       <div class="grp" role="group" aria-label="Which seats count">
         <span class="lbl">Seats that count</span>
         <button class="chip" data-measure="any" aria-pressed="true">Any seat</button>
+        <button class="chip" data-measure="recorded" aria-pressed="false">Any seat, without guessing about parks</button>
         <button class="chip" data-measure="street" aria-pressed="false">Street benches and plazas</button>
         <button class="chip" data-measure="backed" aria-pressed="false">Benches with a back</button>
       </div>
@@ -127,7 +128,18 @@
       <div class="rampkey"><span>Within your limit</span><canvas id="rampcv" width="440" height="24"></canvas><span>Farther, up to 20+ minutes</span></div>
       <div class="legend" id="dotkey" style="margin-top:0"></div>
     </div>
-    <p class="src" style="padding:0 clamp(16px,4vw,48px)">Each square of color is about 60 meters on a side. Walking time is the straight-line distance times 1.25, to allow for the street grid. Dots appear when you zoom in.</p>
+    <p class="src" style="padding:0 clamp(16px,4vw,48px)">Each square of color is about 60 meters on a side. Walking time is the straight-line distance times 1.25, to allow for the street grid. Dots appear when you zoom in. Lilac dots are benches from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, © OpenStreetMap contributors.</p>
+  </section>
+
+  <section class="sec">
+    <h2>The benches the Parks Department doesn’t publish</h2>
+    <p class="prose" id="park1"></p>
+    <p class="prose" id="park2"></p>
+    <div class="chartbox" id="parkchart"></div>
+    <h3 style="margin-top:28px">The biggest parks with no bench mapped</h3>
+    <p class="prose">These parks very likely have benches. Nobody has put them on OpenStreetMap yet. Anyone can: the links open the map’s editor at each park, and BetaNYC runs <a href="https://www.beta.nyc/events/">mapping events</a>.</p>
+    <div class="list" id="unmapped" style="margin-top:10px;max-width:760px"></div>
+    <p class="src">Source: OpenStreetMap contributors, Dec. 15, 2026; NYC Parks <a href="https://data.cityofnewyork.us/Recreation/Parks-Properties/enfh-gkve">Parks Properties</a> (enfh-gkve). A park counts as mapped if it has at least one bench within its boundary or 10 meters of it, so “mapped” does not mean complete. <a href="data/parks_without_mapped_benches.csv">Full list of unmapped parks (CSV)</a></p>
   </section>
 
   <section class="sec">
@@ -140,7 +152,7 @@
   </section>
 
   <section class="sec">
-    <h2>Five boroughs, three ways of counting</h2>
+    <h2>Five boroughs, four ways of counting</h2>
     <p class="prose" id="boro1"></p>
     <div class="chartbox" id="borochart"></div>
     <div class="legend" id="borokey"></div>
@@ -168,6 +180,7 @@
             <th class="n" data-k="pct_over5_any">Land beyond 5 min, any seat</th>
             <th class="n" data-k="bus_shelters">Bus shelters</th>
             <th class="n" data-k="street_seats">Street seats</th>
+            <th class="n" data-k="osm_benches">Volunteer-mapped benches</th>
           </tr></thead>
           <tbody></tbody>
         </table>
@@ -180,10 +193,11 @@
     <p id="m1"></p>
     <p><b>Walking.</b> The city's land is cut into squares about 60 meters on a side. For each square, the page finds the straight-line distance to the nearest seat, multiplies it by 1.25 to allow for walking around blocks, and converts it to minutes at 3 miles an hour. Three miles an hour is a typical adult pace. Many older people walk closer to two, which is why the map has a slower setting; the federal traffic-signal manual (<a href="https://mutcd.fhwa.dot.gov/htm/2009/part4/part4e.htm">MUTCD section 4E.06</a>) times crosswalks for 3.5 feet a second, about 2.4 mph, and allows slower for places with many slower walkers. The 1.25 detour factor is an assumption, not a measured street-network distance.</p>
     <p><b>Where people live.</b> Land-share figures count only squares inside the 197 residential Neighborhood Tabulation Areas and outside park property, so a big park does not count as a seatless place where people live. They are shares of land, not of people: a square of single-family houses counts the same as a square of towers.</p>
-    <p><b>Parks.</b> NYC Parks does not publish a bench inventory. The "any seat" measure treats being inside, or at the edge of, a park of a kind that nearly always has benches (neighborhood, community and flagship parks, playgrounds, sitting areas, malls and similar, 1,433 properties) as being at a seat. Community gardens, nature areas, strips, parkways and undeveloped land are left out. This is the most generous reading of the parks; inside a large park the nearest bench can be farther than its edge.</p>
+    <p><b>Park benches.</b> NYC Parks does not publish a bench inventory. The benches here come from <a href="https://www.openstreetmap.org/">OpenStreetMap</a>, the volunteer-made world map, and credit belongs to the people who put them there. Among them are the volunteers and fellows of <a href="https://www.beta.nyc/mapping-for-equity/">Mapping for Equity</a>, a program BetaNYC has run since 2023 to fill this gap. BetaNYC reports mapping 2,203 benches and thousands of other amenities across 91 open spaces. The OpenStreetMap download does not say which benches came through that program, so they are not shown separately. This page uses every object tagged as a bench inside the city, leaving out those marked private, for customers only or indoors. One object can be a single bench or a long row. About 450 of the benches outside parks are within a few steps of a Department of Transportation bench or a shelter and may be the same seat; that does not change any walking time. OpenStreetMap data is © OpenStreetMap contributors and available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>, which also covers the bench files you can download here.</p>
+    <p><b>Guessing about parks.</b> Since most parks have not been mapped, a blank on OpenStreetMap does not mean a park has no benches. The "any seat" measure treats being inside, or at the edge of, a park of a kind that nearly always has benches (neighborhood, community and flagship parks, playgrounds, sitting areas, malls and similar, 1,433 properties) as being at a seat. Community gardens, nature areas, strips, parkways and undeveloped land are left out. This is the most generous reading of the parks; inside a large park the nearest bench can be farther than its edge. “Without guessing about parks” drops that assumption: a park helps only where somebody has mapped a bench. The truth is probably between the two.</p>
     <p><b>Bus shelters.</b> DOT says that "all of the city's bus shelters offer seating" (<a href="https://www.nyc.gov/html/dot/html/infrastructure/streetfurniture.shtml">street furniture page</a>). The shelter file (t4f2-8md7) has no bench field, so each of the 3,312 shelters is counted as a seat.</p>
     <p><b>Leaning bars</b> are a rail to prop against, 8 feet long and about 2 feet 11 inches high, per the <a href="https://nycstreetdesign.info/furniture/leaning-bar">Street Design Manual</a>. They are counted in the backrest chart and shown on the map but never counted as a seat. <b>"World's Fair"</b> benches (28, all on Surf and Mermaid avenues in Coney Island) are treated as backed; the data dictionary does not define the type, and the style comes in versions with and without backs.</p>
-    <p><b>What the data can't tell you.</b> The DOT file has 5,776 records, but DOT's own seating page describes "over 2,600 benches and leaning bars"; the file may include removed or planned sites, and nothing in it says which. Privately owned public spaces are counted when their permits require seating, which is not the same as seating being out today, and 82 of the 217 list restricted hours for at least part of the space. Library steps, stoops, café chairs, Open Streets and seasonal Street Seats are not in any of the files used here.</p>
+    <p><b>What the data can't tell you.</b> The DOT file has 5,909 records, but DOT's own seating page describes "over 2,600 benches and leaning bars"; the file may include removed or planned sites, and nothing in it says which. Privately owned public spaces are counted when their permits require seating, which is not the same as seating being out today, and 82 of the 217 list restricted hours for at least part of the space. Library steps, stoops, café chairs, Open Streets and seasonal Street Seats are not in the city files used here.</p>
     <h3>Changes from the first version of this page</h3>
     <p>The first version, published earlier on Nov. 6, left out bus shelters and parks, which made most of Queens and Staten Island look far worse than they are; said 877 recent benches were missing both a type and a date when about 600 more had a type but no date, and drew those as unclassified; listed the wrong breakdown of the 877 by year; called 177 neighborhoods residential when there are 197; offered a "zero backed benches" filter that matched no neighborhood; gave the wrong mix of seats for Midtown–Times Square; and used three different citywide totals. All are corrected here.</p>
     <h3>Data and code</h3>
@@ -192,7 +206,10 @@
       <a href="data/seating_by_borough.csv">Boroughs (CSV)</a>
       <a href="data/dot_installations_by_year.csv">DOT installs by year (CSV)</a>
       <a href="data/seats.json">All seats (JSON)</a>
+      <a href="data/osm_benches.csv">OpenStreetMap benches (CSV)</a>
+      <a href="data/parks_without_mapped_benches.csv">Parks with no bench mapped (CSV)</a>
       <a href="data/walk.png">Walk-time raster (PNG)</a>
+      <a href="data/walk_recorded.png">Raster without the park assumption (PNG)</a>
       <a href="data/walk_meta.json">Raster key</a>
       <a href="build_data.py">build_data.py</a>
       <a href="METHODOLOGY.md">Methodology</a>
@@ -213,7 +230,7 @@
   const C = {
     backed: T('cobalt'), backless: T('sun'), bar: T('vermilion'), unrec: T('fg2'),
     shelter: T('cyan'), pops: T('rose'), plaza: T('orange'), park: T('mint'),
-    any: T('mint'), street: T('lilac'), backedM: T('cobalt'),
+    osm: T('lilac'), any: T('mint'), recorded: T('cyan'), street: T('lilac'), backedM: T('cobalt'),
     fg: T('fg'), fg2: T('fg2'), line: T('line'), line2: T('line2'), bg: T('bg'), bg2: T('bg2'), grid: T('grid'),
     sun: T('sun'), verm: T('vermilion'), mint: T('mint'), rose: T('rose')
   };
@@ -228,7 +245,7 @@
   const SPELL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   const words = n => n <= 10 ? SPELL[n] : fmt(n);
 
-  let D, META, NTAS, PARKS, RAW = null, W, H;
+  let D, META, NTAS, PARKS, RAW = null, RAW2 = null, W, H;
   let measure = 'any', limit = 5, speed = 3;
   let map, probe = null, lastProbe = null;
 
@@ -237,10 +254,12 @@
     fetch('data/walk_meta.json').then(r => r.json()),
     fetch('data/ntas.geojson').then(r => r.json()),
     fetch('data/parks.geojson').then(r => r.json()),
-    loadRaster('data/walk.png')
+    loadRaster('data/walk.png').then(a => { RAW = a; }),
+    loadRaster('data/walk_recorded.png').then(a => { RAW2 = a; })
   ]).then(([d, meta, ntas, parks]) => {
     D = d; META = meta; NTAS = ntas; PARKS = parks;
     writeText();
+    drawParks();
     drawYears();
     drawBoroughs();
     drawNtas();
@@ -257,8 +276,7 @@
         const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
         const cx = cv.getContext('2d', { willReadFrequently: true });
         cx.drawImage(img, 0, 0);
-        RAW = cx.getImageData(0, 0, W, H).data;
-        res();
+        res(cx.getImageData(0, 0, W, H).data);
       };
       img.src = url;
     });
@@ -266,7 +284,8 @@
 
   // minutes at 3 mph -> at chosen speed
   const sp = m => m * 3 / speed;
-  const CH = { street: 0, backed: 1, any: 2 };
+  const CH = { street: 0, backed: 1, any: 2, recorded: 3 };
+  const at = (i, ch) => ch === 3 ? RAW2[i] : RAW[i + ch];
 
   function shareBeyond(ch, lim) {
     let n = 0, over = 0;
@@ -274,7 +293,7 @@
     for (let i = 0; i < RAW.length; i += 4) {
       if (RAW[i + 3] !== 255) continue;
       n++;
-      if (RAW[i + ch] > lim3) over++;
+      if (at(i, ch) > lim3) over++;
     }
     return 100 * over / n;
   }
@@ -284,9 +303,15 @@
     const si = D.boroughs.find(b => b.boro === 'Staten Island');
     const qn = D.boroughs.find(b => b.boro === 'Queens');
     const mn = D.boroughs.find(b => b.boro === 'Manhattan');
-    $('finding').textContent = `Count every bench, bus shelter, plaza and park the city records, and ${Math.round(c.pct_over5_any)} percent of the land where New Yorkers live is more than a five-minute walk from a place to sit. On Staten Island it is ${Math.round(si.pct_over5_any)} percent.`;
+    $('finding').textContent = `Count every bench, bus shelter, plaza and park the city records, plus the benches volunteers have mapped, and ${Math.round(c.pct_over5_any)} percent of the land where New Yorkers live is more than a five-minute walk from a place to sit. On Staten Island it is ${Math.round(si.pct_over5_any)} percent.`;
     const dotSeats = s.dot_records - s.dot_by_cat.bar;
-    $('lede1').innerHTML = `New York City keeps no single list of places to sit. This page puts together the five it has: <b>${fmt(dotSeats)}</b> Department of Transportation (DOT) benches, <b>${fmt(s.bus_shelters)}</b> bus shelters, <b>${fmt(s.pops_seating)}</b> privately owned public spaces whose permits require seating, <b>${fmt(s.plazas)}</b> DOT pedestrian plazas and <b>${fmt(s.parks_used)}</b> parks and playgrounds of the kinds that nearly always have benches. Leave out the shelters and parks, as a city bench count would, and ${Math.round(c.pct_over5_street)} percent of the land where people live is beyond a five-minute walk. Count only benches with a back and it is ${Math.round(c.pct_over5_backed)} percent.`;
+    $('lede1').innerHTML = `New York City keeps no single list of places to sit. This page puts together the five it has: <b>${fmt(dotSeats)}</b> Department of Transportation (DOT) benches, <b>${fmt(s.bus_shelters)}</b> bus shelters, <b>${fmt(s.pops_seating)}</b> privately owned public spaces whose permits require seating, <b>${fmt(s.plazas)}</b> DOT pedestrian plazas and <b>${fmt(s.parks_used)}</b> parks and playgrounds of the kinds that nearly always have benches. The Parks Department doesn’t publish where its benches are, so the page adds <b>${fmt(s.osm_benches)}</b> mapped by hand on OpenStreetMap, by volunteers including those of <a href="https://www.beta.nyc/mapping-for-equity/">BetaNYC’s Mapping for Equity</a>. Count only the city’s street benches, plazas and public spaces and ${Math.round(c.pct_over5_street)} percent of the land where people live is beyond a five-minute walk. Count only benches known to have a back and it is ${Math.round(c.pct_over5_backed)} percent.`;
+    const notMapped = s.parks_used - s.parks_with_mapped_bench;
+    const bx = D.boroughs.find(b => b.boro === 'Bronx'), shareP = b => Math.round(100 * b.parks_with_mapped_bench / b.parks_bench_types);
+    $('park1').innerHTML = `NYC Parks puts its property lines, playgrounds and ball fields on the city’s open data site, but not its benches. <a href="https://www.beta.nyc/">BetaNYC</a> started <a href="https://www.beta.nyc/mapping-for-equity/">Mapping for Equity</a> in 2023 to fill in what’s missing, sending volunteers into parks to record benches, lights, fountains and ramps and add them to OpenStreetMap. It reports 2,203 benches so far. With the work of other OpenStreetMap contributors, the map now holds <b>${fmt(s.osm_in_parks)}</b> benches in or at the edge of city parkland and ${fmt(s.osm_benches - s.osm_in_parks)} elsewhere.`;
+    $('park2').innerHTML = `There is a long way to go. Of the ${fmt(s.parks_used)} parks and playgrounds that nearly always have benches, only <b>${fmt(s.parks_with_mapped_bench)}</b> have even one mapped. In the Bronx it is ${bx.parks_with_mapped_bench} of ${bx.parks_bench_types}, or ${shareP(bx)} percent, the lowest of the five boroughs. If unmapped parks got no benefit of the doubt, the share of lived-in land beyond a five-minute walk would be ${Math.round(c.pct_over5_recorded)} percent, not ${Math.round(c.pct_over5_any)}.`;
+    $('unmapped').innerHTML = D.unmapped.slice(0, 10).map(u => `<div class="row"><i class="sw" style="background:${C.osm}"></i><div><span class="nm">${u[0]}</span><span class="sub">${u[2]} · ${fmt(Math.round(u[3]))} acres · <a href="https://www.openstreetmap.org/edit#map=17/${u[5]}/${u[4]}">Add its benches</a></span></div></div>`).join('');
+
     const el = s.era_early, la = s.era_late;
     $('lede2').innerHTML = `Two other things stand out. Almost every public space with required seating, ${s.pops_seating_manhattan} of ${s.pops_seating}, is in Manhattan, where zoning bonuses for towers created them. And the benches DOT is adding now mostly have no back: ${Math.round(la.pct_no_back_of_typed)} percent of recent installs with a recorded type are backless benches or leaning bars, against ${Math.round(el.pct_no_back_of_typed)} percent in the program's first five years.`;
 
@@ -294,14 +319,28 @@
     $('backs2').innerHTML = `${fmt(la.type_not_recorded)} of the ${fmt(la.total)} recent records have no type at all, and nothing else in the file hints at one. Even if every one of them were a backed bench, backed benches would be ${Math.round(la.pct_backed_if_all_unrecorded_backed)} percent of recent installs, still well under the early years. DOT says both of its bench designs are meant to work for older people, and the backless one has a handle at the end; a backrest is still what many people who tire easily look for.`;
 
     const order = D.boroughs.slice().sort((a, b) => b.pct_over5_any - a.pct_over5_any);
-    $('boro1').innerHTML = `Each row shows the share of a borough's lived-in land more than five minutes from a seat, at 3 mph, under three ways of counting. The gap between the dots is what bus shelters and parks add. In Queens the shelters and parks cut the share from ${Math.round(qn.pct_over5_street)} to ${Math.round(qn.pct_over5_any)} percent. Staten Island stays the outlier under every count: ${Math.round(si.pct_over5_any)} percent with everything included, ${Math.round(si.pct_over10_any)} percent beyond ten minutes.`;
+    $('boro1').innerHTML = `Each row shows the share of a borough's lived-in land more than five minutes from a seat, at 3 mph, under four ways of counting. In Queens, shelters, parks and volunteer-mapped benches cut the share from ${Math.round(qn.pct_over5_street)} to ${Math.round(qn.pct_over5_any)} percent. Staten Island stays the outlier under every count: ${Math.round(si.pct_over5_any)} percent with everything included, ${Math.round(si.pct_over10_any)} percent beyond ten minutes.`;
 
     const res = D.ntas;
     const far = res.filter(n => n.pct_over5_any >= 50).length;
     const worst = res.slice().sort((a, b) => b.median_min_any - a.median_min_any)[0];
-    $('nta1').innerHTML = `Each dot is one of the ${res.length} residential neighborhoods, placed by the median walk from its lived-in land to the nearest seat. In ${words(far)} of them, half or more of that land is beyond five minutes even with shelters and parks counted. The farthest is ${worst.name}, on ${worst.boro === 'Staten Island' ? 'Staten Island' : 'in ' + worst.boro}, at a median of ${worst.median_min_any.toFixed(1)} minutes. Switch the count to see how the picture changes.`;
+    $('nta1').innerHTML = `Each dot is one of the ${res.length} residential neighborhoods, placed by the median walk from its lived-in land to the nearest seat. In ${words(far)} of them, half or more of that land is beyond five minutes even with shelters, parks and volunteer-mapped benches counted. The farthest is ${worst.name}, on ${worst.boro === 'Staten Island' ? 'Staten Island' : 'in ' + worst.boro}, at a median of ${worst.median_min_any.toFixed(1)} minutes. Switch the count to see how the picture changes.`;
 
-    $('m1').innerHTML = `<b>Sources.</b> Five NYC Open Data files, all fetched Nov. 6, 2026: DOT <a href="https://data.cityofnewyork.us/Transportation/Seating-Locations/esmy-s8q5">Seating Locations</a> (esmy-s8q5, ${fmt(s.dot_records)} records: ${fmt(s.dot_by_cat.backed)} backed benches, ${fmt(s.dot_by_cat.backless)} backless, ${fmt(s.dot_by_cat.bar)} leaning bars, ${s.dot_by_cat.unknown} marked "unknown bench" and ${fmt(s.dot_by_cat.unrecorded)} with no type); DOT <a href="https://data.cityofnewyork.us/Transportation/Bus-Stop-Shelters/t4f2-8md7">Bus Stop Shelters</a> (t4f2-8md7, ${fmt(s.bus_shelters)}); Department of City Planning <a href="https://data.cityofnewyork.us/Housing-Development/Privately-Owned-Public-Spaces-POPS-/rvih-nhyn">Privately Owned Public Spaces</a> (rvih-nhyn, ${s.pops_total} spaces, ${s.pops_seating} with seating listed among required amenities); DOT <a href="https://data.cityofnewyork.us/Transportation/Pedestrian-Plazas/5dck-9m6g">Pedestrian Plazas</a> (5dck-9m6g, ${s.plazas}); and NYC Parks <a href="https://data.cityofnewyork.us/Recreation/Parks-Properties/enfh-gkve">Parks Properties</a> (enfh-gkve). Neighborhoods are the 2020 Neighborhood Tabulation Areas, clipped to the shoreline, with 2020 census populations from the Department of City Planning.`;
+    $('m1').innerHTML = `<b>Sources.</b> Five NYC Open Data files, all fetched Dec. 15, 2026: DOT <a href="https://data.cityofnewyork.us/Transportation/Seating-Locations/esmy-s8q5">Seating Locations</a> (esmy-s8q5, ${fmt(s.dot_records)} records: ${fmt(s.dot_by_cat.backed)} backed benches, ${fmt(s.dot_by_cat.backless)} backless, ${fmt(s.dot_by_cat.bar)} leaning bars, ${s.dot_by_cat.unknown} marked "unknown bench" and ${fmt(s.dot_by_cat.unrecorded)} with no type); DOT <a href="https://data.cityofnewyork.us/Transportation/Bus-Stop-Shelters/t4f2-8md7">Bus Stop Shelters</a> (t4f2-8md7, ${fmt(s.bus_shelters)}); Department of City Planning <a href="https://data.cityofnewyork.us/Housing-Development/Privately-Owned-Public-Spaces-POPS-/rvih-nhyn">Privately Owned Public Spaces</a> (rvih-nhyn, ${s.pops_total} spaces, ${s.pops_seating} with seating listed among required amenities); DOT <a href="https://data.cityofnewyork.us/Transportation/Pedestrian-Plazas/5dck-9m6g">Pedestrian Plazas</a> (5dck-9m6g, ${s.plazas}); and NYC Parks <a href="https://data.cityofnewyork.us/Recreation/Parks-Properties/enfh-gkve">Parks Properties</a> (enfh-gkve). ${fmt(s.osm_benches)} benches come from OpenStreetMap as of the same day. Neighborhoods are the 2020 Neighborhood Tabulation Areas, clipped to the shoreline, with 2020 census populations from the Department of City Planning.`;
+  }
+
+  /* ---------------- parks with at least one bench mapped ---------------- */
+  function drawParks() {
+    const box = $('parkchart');
+    const Wd = Math.min(box.clientWidth || 900, 760), L = 110, rowH = 40, R = Wd < 560 ? 92 : 170;
+    let svg = `<svg viewBox="0 0 ${Wd} ${rowH * 5 + 4}" width="100%" role="img" aria-label="Share of parks with at least one bench mapped, by borough">`;
+    BORO_ORDER.forEach((b, i) => {
+      const r = D.boroughs.find(q => q.boro === b), f = r.parks_with_mapped_bench / r.parks_bench_types, y = i * rowH + 8, w = Wd - L - R;
+      svg += `<text x="0" y="${y + 17}" font-size="15" font-weight="700" fill="${C.fg}">${b}</text>`;
+      svg += `<rect x="${L}" y="${y}" width="${w}" height="24" fill="${C.line2}"/><rect x="${L}" y="${y}" width="${w * f}" height="24" fill="${C.osm}"/>`;
+      svg += `<text x="${L + w + 10}" y="${y + 17}" font-size="14" fill="${C.fg}">${r.parks_with_mapped_bench} of ${r.parks_bench_types}${Wd < 560 ? '' : ' parks'}</text>`;
+    });
+    box.innerHTML = svg + '</svg>';
   }
 
   /* ---------------- year chart: one square = 10 installs ---------------- */
@@ -353,7 +392,7 @@
     const L = Wd < 560 ? 104 : 140, R = 20, rowH = 46, top = 26;
     const Hh = top + rowH * 5 + 10;
     const x = v => L + (Wd - L - R) * v / 100;
-    const ms = [['pct_over5_backed', 'Benches with a back', C.backedM], ['pct_over5_street', 'Street benches and plazas', C.street], ['pct_over5_any', 'Any seat', C.any]];
+    const ms = [['pct_over5_backed', 'Benches with a back', C.backedM], ['pct_over5_street', 'Street benches and plazas', C.street], ['pct_over5_recorded', 'Any seat, without guessing about parks', C.recorded], ['pct_over5_any', 'Any seat', C.any]];
     let svg = `<svg viewBox="0 0 ${Wd} ${Hh}" width="100%" role="img" aria-label="Share of lived-in land beyond five minutes from a seat, by borough">`;
     [0, 25, 50, 75, 100].forEach(t => {
       svg += `<line x1="${x(t)}" x2="${x(t)}" y1="${top - 8}" y2="${Hh - 6}" stroke="${C.grid}"/>`;
@@ -366,10 +405,9 @@
       svg += `<text x="0" y="${y + 5}" font-size="15" font-weight="700" fill="${C.fg}">${b}</text>`;
       svg += `<line x1="${x(Math.min(...vals))}" x2="${x(Math.max(...vals))}" y1="${y}" y2="${y}" stroke="${C.line}" stroke-width="3"/>`;
       ms.forEach(([k, l, c]) => {
-        svg += `<circle cx="${x(r[k])}" cy="${y}" r="8" fill="${c}" data-t="${b}: ${Math.round(r[k])} percent beyond five minutes, counting ${l.toLowerCase()}"/>`;
+        svg += `<circle cx="${x(r[k])}" cy="${y}" r="8" fill="${c}" data-t="${b}: ${Math.round(r[k])} percent beyond five minutes, counting ${l[0].toLowerCase() + l.slice(1)}"/>`;
       });
-      svg += `<text x="${x(r.pct_over5_any)}" y="${y + 24}" text-anchor="middle" font-size="12" fill="${C.fg2}">${Math.round(r.pct_over5_any)}</text>`;
-      svg += `<text x="${x(r.pct_over5_backed)}" y="${y + 24}" text-anchor="middle" font-size="12" fill="${C.fg2}">${Math.round(r.pct_over5_backed)}</text>`;
+      [Math.min(...vals), Math.max(...vals)].forEach(v => { svg += `<text x="${x(v)}" y="${y + 24}" text-anchor="middle" font-size="12" fill="${C.fg2}">${Math.round(v)}</text>`; });
     });
     svg += `</svg>`;
     box.innerHTML = svg;
@@ -378,7 +416,7 @@
   }
 
   /* ---------------- neighborhood strip plot ---------------- */
-  const MKEY = { any: 'median_min_any', street: 'median_min_street', backed: 'median_min_backed' };
+  const MKEY = { any: 'median_min_any', recorded: 'median_min_recorded', street: 'median_min_street', backed: 'median_min_backed' };
   function drawNtas() {
     const box = $('ntachart');
     const Wd = Math.min(box.clientWidth || 900, 1100);
@@ -388,7 +426,7 @@
     const maxV = Math.max(10, Math.min(30, Math.ceil(Math.max(...D.ntas.map(n => sp(n[key]))) / 5) * 5));
     const x = v => L + (Wd - L - R) * Math.min(sp(v), maxV) / maxV;
     const ticks = []; for (let t = 0; t <= maxV; t += 5) ticks.push(t);
-    const colr = { any: C.any, street: C.street, backed: C.backedM }[measure];
+    const colr = { any: C.any, recorded: C.recorded, street: C.street, backed: C.backedM }[measure];
     let svg = `<svg viewBox="0 0 ${Wd} ${Hh}" width="100%" role="img" aria-label="Median walking minutes to a seat for each residential neighborhood">`;
     const xm = m => L + (Wd - L - R) * Math.min(m, maxV) / maxV; // m already at chosen speed
     ticks.forEach(t => {
@@ -413,7 +451,7 @@
       const n = D.ntas.find(q => q.nta2020 === el.dataset.n);
       el.style.cursor = 'pointer';
       el.addEventListener('mousemove', e => {
-        showTip(e, `<b>${n.name}</b>, ${n.boro}<br>Median walk: ${sp(n.median_min_any).toFixed(1)} min to any seat, ${sp(n.median_min_street).toFixed(1)} to a street seat, ${sp(n.median_min_backed).toFixed(1)} to a backed bench<br>${fmt(n.pop2020)} people · ${n.bus_shelters} shelters · ${n.street_seats} street seats`);
+        showTip(e, `<b>${n.name}</b>, ${n.boro}<br>Median walk: ${sp(n.median_min_any).toFixed(1)} min to any seat, ${sp(n.median_min_street).toFixed(1)} to a street seat, ${sp(n.median_min_backed).toFixed(1)} to a backed bench<br>${fmt(n.pop2020)} people · ${n.bus_shelters} shelters · ${n.street_seats} street seats · ${fmt(n.osm_benches)} volunteer-mapped benches`);
       });
       el.addEventListener('mouseleave', hideTip);
       el.addEventListener('click', () => flyToNta(n.nta2020));
@@ -437,7 +475,7 @@
     document.querySelector('#ntatable tbody').innerHTML = rows.map(n => `<tr class="click" data-n="${n.nta2020}">
       <td>${n.name}</td><td>${n.boro}</td><td class="n">${fmt(n.pop2020)}</td>
       <td class="n">${n.median_min_any.toFixed(1)}</td><td class="n">${n.median_min_street.toFixed(1)}</td><td class="n">${n.median_min_backed.toFixed(1)}</td>
-      <td class="n">${Math.round(n.pct_over5_any)}%</td><td class="n">${n.bus_shelters}</td><td class="n">${n.street_seats}</td></tr>`).join('');
+      <td class="n">${Math.round(n.pct_over5_any)}%</td><td class="n">${n.bus_shelters}</td><td class="n">${n.street_seats}</td><td class="n">${fmt(n.osm_benches)}</td></tr>`).join('');
     document.querySelectorAll('#ntatable tbody tr').forEach(tr => tr.addEventListener('click', () => flyToNta(tr.dataset.n)));
   }
   $('ntaq').addEventListener('input', fillTable);
@@ -458,7 +496,7 @@
     for (let i = 0; i < RAW.length; i += 4) {
       const a = RAW[i + 3];
       if (a === 0) continue;
-      const v = RAW[i + ch];
+      const v = at(i, ch);
       let col, al;
       if (v <= lim3) { col = near; al = 0.05 + 0.20 * (v / lim3); }
       else {
@@ -473,7 +511,7 @@
     if (map && map.getSource('walk')) map.getSource('walk').updateImage({ url: overlay.toDataURL(), coordinates: coords() });
     drawRamp();
     const share = shareBeyond(ch, limit);
-    const label = { any: 'any seat we can place', street: 'a street bench, plaza or public space with seating', backed: 'a bench with a back' }[measure];
+    const label = { any: 'any seat we can place', recorded: 'a seat somebody has recorded', street: 'a street bench, plaza or public space with seating', backed: 'a bench known to have a back' }[measure];
     $('bigread').innerHTML = `Walking at ${speed} miles an hour, <b>${Math.round(share)} percent</b> of the land where New Yorkers live is more than ${limit} minute${limit === 1 ? '' : 's'} from ${label}.`;
     if (lastProbe) runFinder(lastProbe[0], lastProbe[1], lastProbe[2], false);
   }
@@ -514,16 +552,18 @@
       map.addLayer({ id: 'park-line', type: 'line', source: 'parks', minzoom: 12.5, paint: { 'line-color': C.park, 'line-opacity': 0.55, 'line-width': 1 } }, before);
 
       const feats = [];
+      const BK = ['No back', 'Has a back', 'Back not recorded'];
+      D.osm.forEach(p => feats.push(pt(p[0], p[1], { t: 'O', a: p[3] >= 0 ? D.parkNames[p[3]] : '', s: BK[p[2]] })));
       D.dot.forEach(p => feats.push(pt(p[0], p[1], { t: p[2], a: p[4], s: p[5], y: p[3] })));
       D.shelters.forEach(p => feats.push(pt(p[0], p[1], { t: 'S', a: `${p[2]} at ${p[3]}` })));
       D.pops.forEach(p => feats.push(pt(p[0], p[1], { t: 'P', a: p[2], s: p[4] ? 'Open 24 hours' : 'Restricted hours' })));
       D.plazas.forEach(p => feats.push(pt(p[0], p[1], { t: 'Z', a: p[2], s: p[3] })));
-      map.addSource('seats', { type: 'geojson', data: { type: 'FeatureCollection', features: feats } });
+      map.addSource('seats', { type: 'geojson', attribution: 'Benches © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, including <a href="https://www.beta.nyc/mapping-for-equity/">BetaNYC</a> volunteers', data: { type: 'FeatureCollection', features: feats } });
       map.addLayer({
         id: 'seats', type: 'circle', source: 'seats', minzoom: 12.3,
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 12.3, 2.2, 16, 6],
-          'circle-color': ['match', ['get', 't'], 'B', C.backed, 'L', C.backless, 'R', C.bar, 'S', C.shelter, 'P', C.pops, 'Z', C.plaza, C.unrec],
+          'circle-color': ['match', ['get', 't'], 'B', C.backed, 'L', C.backless, 'R', C.bar, 'S', C.shelter, 'P', C.pops, 'Z', C.plaza, 'O', C.osm, C.unrec],
           'circle-stroke-color': C.bg, 'circle-stroke-width': 1
         }
       });
@@ -531,16 +571,16 @@
       map.addLayer({ id: 'probe-lines', type: 'line', source: 'probe-lines', paint: { 'line-color': ['get', 'c'], 'line-width': 2, 'line-dasharray': [2, 1.5] } });
 
       const pop = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
-      const TN = { B: 'Backed bench', L: 'Backless bench', R: 'Leaning bar (no seat)', U: 'Bench, type unknown', X: 'Bench, type not recorded', S: 'Bus shelter', P: 'Privately owned public space with required seating', Z: 'DOT pedestrian plaza' };
+      const TN = { B: 'Backed bench', L: 'Backless bench', R: 'Leaning bar (no seat)', U: 'Bench, type unknown', X: 'Bench, type not recorded', S: 'Bus shelter', P: 'Privately owned public space with required seating', Z: 'DOT pedestrian plaza', O: 'Volunteer-mapped bench' };
       map.on('mousemove', 'seats', e => {
         map.getCanvas().style.cursor = 'pointer';
         const p = e.features[0].properties;
-        pop.setLngLat(e.features[0].geometry.coordinates).setHTML(`<b>${TN[p.t]}</b><br>${p.a || ''}${p.s && p.t === 'P' ? '<br>' + p.s : ''}${p.y ? '<br>Installed ' + p.y : ''}`).addTo(map);
+        pop.setLngLat(e.features[0].geometry.coordinates).setHTML(`<b>${TN[p.t]}</b><br>${p.a || ''}${p.s && (p.t === 'P' || p.t === 'O') ? (p.a ? '<br>' : '') + p.s : ''}${p.y ? '<br>Installed ' + p.y : ''}`).addTo(map);
       });
       map.on('mouseleave', 'seats', () => { map.getCanvas().style.cursor = ''; pop.remove(); });
       map.on('click', e => runFinder(e.lngLat.lat, e.lngLat.lng, 'The spot you clicked', false));
 
-      $('dotkey').innerHTML = [['Backed bench', C.backed], ['Backless bench', C.backless], ['Leaning bar', C.bar], ['Bus shelter', C.shelter], ['Public space with seating', C.pops], ['Plaza', C.plaza], ['Park edge', C.park], ['Type not recorded', C.unrec]]
+      $('dotkey').innerHTML = [['Volunteer-mapped bench', C.osm], ['DOT backed bench', C.backed], ['DOT backless bench', C.backless], ['Leaning bar', C.bar], ['Bus shelter', C.shelter], ['Public space with seating', C.pops], ['Plaza', C.plaza], ['Park edge', C.park], ['DOT bench, type not recorded', C.unrec]]
         .map(([l, c]) => `<span class="key"><i style="background:${c};border-radius:50%"></i>${l}</span>`).join('');
 
       const q = new URLSearchParams(location.search).get('at');
@@ -558,7 +598,8 @@
     for (const p of arr) { if (test && !test(p)) continue; const d = dm(lat, lon, p[1], p[0]); if (d < bd) { bd = d; best = p; } }
     return best ? { p: best, d: bd } : null;
   }
-  const parkLabel = p => (p.name && p.name !== 'Park' ? p.name + ' · ' : '') + (p.type || 'Park').replace('Triangle/Plaza', 'sitting area');
+  const parkLabel = p => parkName(p) + (p.osm ? ` · ${fmt(p.osm)} bench${p.osm === 1 ? '' : 'es'} mapped` : ' · no benches mapped yet');
+  const parkName = p => (p.name && p.name !== 'Park' ? p.name + ' · ' : '') + (p.type || 'Park').replace('Triangle/Plaza', 'sitting area');
   function nearestPark(lat, lon) {
     let best = Infinity, bp = null, name = '', inside = false;
     const X = (lon) * KX, Y = lat * KY;
@@ -586,12 +627,17 @@
     const out = [];
     const b = nearestOf(D.dot, lat, lon, p => p[2] === 'B');
     const l = nearestOf(D.dot, lat, lon, p => p[2] === 'L' || p[2] === 'X' || p[2] === 'U');
+    const o = nearestOf(D.osm, lat, lon);
+    const ob = nearestOf(D.osm, lat, lon, p => p[2] === 1);
     const s = nearestOf(D.shelters, lat, lon);
     const ps = nearestOf(D.pops, lat, lon);
     const pz = nearestOf(D.plazas, lat, lon);
     const pk = nearestPark(lat, lon);
     const r = nearestOf(D.dot, lat, lon, p => p[2] === 'R');
-    if (b) out.push({ c: C.backed, t: 'Bench with a back', w: b.p[4], d: b.d, at: [b.p[0], b.p[1]] });
+    const ow = p => [p[3] >= 0 ? D.parkNames[p[3]] : '', ['no back', 'has a back', 'back not recorded'][p[2]]].filter(Boolean).join(' · ');
+    if (o) out.push({ c: C.osm, t: 'Volunteer-mapped bench', w: ow(o.p), d: o.d, at: [o.p[0], o.p[1]] });
+    if (ob && ob.p !== o.p && ob.d < b.d) out.push({ c: C.osm, t: 'Volunteer-mapped bench with a back', w: ow(ob.p), d: ob.d, at: [ob.p[0], ob.p[1]] });
+    if (b) out.push({ c: C.backed, t: 'DOT bench with a back', w: b.p[4], d: b.d, at: [b.p[0], b.p[1]] });
     if (l) out.push({ c: C.backless, t: 'Other DOT bench', w: l.p[4], d: l.d, at: [l.p[0], l.p[1]] });
     if (s) out.push({ c: C.shelter, t: 'Bus shelter', w: `${s.p[2]} at ${s.p[3]}`, d: s.d, at: [s.p[0], s.p[1]] });
     if (pk && pk.at) out.push({ c: C.park, t: pk.inside ? 'You are in a park' : 'Edge of a park', w: pk.name, d: pk.d, at: pk.at });
@@ -670,7 +716,7 @@
   }
   document.addEventListener('click', e => { if (!sugg.contains(e.target) && e.target !== addr) sugg.style.display = 'none'; });
   let rz = null;
-  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (D) { drawYears(); drawBoroughs(); drawNtas(); } }, 200); });
+  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (D) { drawParks(); drawYears(); drawBoroughs(); drawNtas(); } }, 200); });
 })();
 </script>
 </body>

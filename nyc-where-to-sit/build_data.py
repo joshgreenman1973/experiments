@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build data for "Where you can sit down" (nyc-where-to-sit), version 2.
+"""Build data for "Where you can sit down" (nyc-where-to-sit), version 3.
 
 Run:  python3 build_data.py          (uses raw/ files; add --fetch to re-download)
 
@@ -9,6 +9,10 @@ Inputs (NYC Open Data, all fetched with the Socrata API):
   5dck-9m6g  DOT Pedestrian Plazas
   t4f2-8md7  DOT Bus Stop Shelters
   enfh-gkve  NYC Parks Properties (polygons)
+  OpenStreetMap  every amenity=bench in the city, from the Overpass API. NYC Parks publishes
+             no bench inventory; OpenStreetMap volunteers, among them BetaNYC's Mapping for
+             Equity program (https://www.beta.nyc/mapping-for-equity/), have been mapping
+             park benches by hand. (c) OpenStreetMap contributors, ODbL 1.0.
   raw/nta2020_clipped.geojson  2020 Neighborhood Tabulation Areas, shoreline-clipped,
              with 2020 Census population (carried over from the v1 build)
 
@@ -16,10 +20,16 @@ Outputs (data/):
   walk.png        one RGBA raster, ~60 m cells, Web Mercator-regular rows.
                   R = minutes x10 to the nearest street seat (DOT bench, POPS with
                       required seating or DOT plaza; leaning bars excluded)
-                  G = minutes x10 to the nearest backed DOT bench
+                  G = minutes x10 to the nearest bench recorded as having a back
+                      (DOT or OpenStreetMap)
                   B = minutes x10 to the nearest seat of any kind we can place
-                      (street seats + bus shelters + edge of a park likely to have benches)
+                      (street seats + bus shelters + OpenStreetMap benches + edge of a park
+                      likely to have benches)
                   A = 255 on land, 0 on water. Values cap at 254 (25.4 minutes).
+  walk_recorded.png  same grid, one channel: minutes x10 to the nearest seat somebody has
+                  recorded (as B, but a park counts only where a bench is mapped in it)
+  osm_benches.csv  the OpenStreetMap benches used, with the park each one is in
+  parks_without_mapped_benches.csv  parks of bench-likely types with none mapped yet
   walk_meta.json  raster bounds and encoding
   seats.json      points for the map and finder, plus all summary figures
   ntas.geojson    simplified NTA polygons with per-neighborhood figures
@@ -32,6 +42,7 @@ import time
 import os
 import re
 import sys
+import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
 
@@ -57,7 +68,7 @@ SOURCES = {
     "parks_enfh.json": "https://data.cityofnewyork.us/resource/enfh-gkve.json?$limit=50000"
                        "&$select=gispropnum,signname,typecategory,acres,borough,multipolygon",
 }
-FETCHED = "2026-11-06"
+FETCHED = "2026-12-15"
 
 # Walking model: straight-line distance x 1.25 (street-grid detour) at 3 mph = 25 min per straight-line mile.
 ROUTE = 1.25
@@ -81,6 +92,31 @@ def fetch():
     for fn, url in SOURCES.items():
         print("fetching", fn)
         urllib.request.urlretrieve(url, os.path.join(RAW, fn))
+    fetch_osm()
+
+
+OVERPASS = "https://overpass-api.de/api/interpreter"
+OSM_QUERY = '[out:json][timeout:170];nwr["amenity"="bench"](40.495,-74.26,40.918,-73.699);out center meta;'
+
+
+def fetch_osm():
+    """Overpass is often at capacity, so retry; never accept an error page or a partial answer."""
+    for wait in (0, 20, 40, 80, 160):
+        time.sleep(wait)
+        try:
+            req = urllib.request.Request(OVERPASS, data=urllib.parse.urlencode({"data": OSM_QUERY}).encode(),
+                                         headers={"User-Agent": "bench-map-build/1.0"})
+            d = json.loads(urllib.request.urlopen(req, timeout=200).read())
+        except Exception as e:
+            print("overpass retry:", e)
+            continue
+        if d.get("remark") or len(d["elements"]) < 15000:
+            print("overpass partial answer:", d.get("remark"), len(d["elements"]))
+            continue
+        with open(os.path.join(RAW, "osm_benches.json"), "w") as f:
+            json.dump(d, f)
+        return
+    sys.exit("OpenStreetMap download failed")
 
 
 def load(fn):
@@ -239,15 +275,59 @@ def main():
 
     # ---------------- Parks ----------------
     park_geoms, park_props = [], []
+    all_park_geoms, all_park_names, all_to_used = [], [], {}
     park_type_counts = Counter()
     for r in parks_raw:
         t = r.get("typecategory")
         park_type_counts[t] += 1
-        if t not in PARK_TYPES_WITH_SEATS or not r.get("multipolygon"):
+        if not r.get("multipolygon"):
             continue
         g = shapely.make_valid(shape(r["multipolygon"]))
+        all_park_geoms.append(g)
+        all_park_names.append(r.get("signname") or "")
+        if t not in PARK_TYPES_WITH_SEATS:
+            continue
+        all_to_used[len(all_park_geoms) - 1] = len(park_geoms)
         park_geoms.append(g)
-        park_props.append({"name": r.get("signname") or "", "type": t, "acres": float(r.get("acres") or 0)})
+        park_props.append({"name": r.get("signname") or "", "type": t, "acres": float(r.get("acres") or 0),
+                           "boro": {"M": "Manhattan", "X": "Bronx", "B": "Brooklyn", "Q": "Queens", "R": "Staten Island"}.get(r.get("borough"), "")})
+
+    # ---------------- OpenStreetMap benches ----------------
+    osm_raw = load("osm_benches.json")
+    assert len(osm_raw["elements"]) > 15000, "OpenStreetMap file looks incomplete"
+    nta_tree0 = shapely.STRtree([shapely.make_valid(shape(f["geometry"])) for f in nta_fc["features"]])
+    park_tree0 = shapely.STRtree(all_park_geoms)
+    osm, osm_drop, osm_users = [], Counter(), set()
+    for e in osm_raw["elements"]:
+        tg = e["tags"]
+        c = e if "lat" in e else e["center"]
+        q = shapely.Point(c["lon"], c["lat"])
+        # ~60 m tolerance keeps benches on piers; the box also covers parts of New Jersey,
+        # Westchester and Nassau, which this drops
+        if not len(nta_tree0.query(q, predicate="dwithin", distance=0.0006)):
+            osm_drop["outside the city"] += 1
+            continue
+        if tg.get("access") in ("private", "no", "customers"):
+            osm_drop["not open to the public"] += 1
+            continue
+        if tg.get("indoor") == "yes":
+            osm_drop["indoors"] += 1
+            continue
+        # in a park, or within ~10 m of one (benches line the sidewalk edge of many parks)
+        hits = park_tree0.query(q, predicate="dwithin", distance=0.0001)
+        near = sorted(hits, key=lambda h: (all_park_geoms[h].distance(q), all_park_geoms[h].area))
+        osm_users.add(e["user"])
+        osm.append({"id": e["type"][0] + str(e["id"]), "lat": round(c["lat"], 5), "lon": round(c["lon"], 5),
+                    "back": tg.get("backrest") if tg.get("backrest") in ("yes", "no") else "",
+                    "park": all_park_names[near[0]] if near else "", "in_park": bool(len(near)),
+                    "_parks": [all_to_used[h] for h in near if h in all_to_used],
+                    "edited": e["timestamp"][:10]})
+    for pr in park_props:
+        pr["osm"] = 0
+    for b in osm:
+        for h in b["_parks"]:
+            park_props[h]["osm"] += 1
+    print("OSM benches kept", len(osm), "dropped", dict(osm_drop))
 
     # ---------------- Raster ----------------
     lon0, lon1, lat0, lat1 = -74.2600, -73.6990, 40.4950, 40.9180
@@ -288,7 +368,8 @@ def main():
         return cKDTree(np.column_stack([px, py]))
 
     street = [p for p in dot if p["cat"] != "bar"] + pops_seat + plaza_pts
-    backed = [p for p in dot if p["cat"] == "backed"]
+    osm_back = [p for p in osm if p["back"] == "yes"]
+    backed = [p for p in dot if p["cat"] == "backed"] + osm_back
 
     # Park edges sampled every ~25 m so distance-to-park is distance to the nearest edge
     edge_pts = []
@@ -314,7 +395,8 @@ def main():
     print("edge points", len(edge_pts))
     m_street = minutes(street)
     m_backed = minutes(backed)
-    m_any = minutes(street + shelter_pts + edge_pts, extra_zero=in_park)
+    m_any = minutes(street + shelter_pts + osm + edge_pts, extra_zero=in_park)
+    m_rec = minutes(street + shelter_pts + osm)
 
     # ---------------- Neighborhood figures ----------------
     # Only land outside park polygons counts as "where people are": park interiors are excluded
@@ -334,7 +416,7 @@ def main():
             res[miss[near[0]]] = near[1]
         return res
 
-    for arr in (dot, pops_seat, plaza_pts, shelter_pts):
+    for arr in (dot, pops_seat, plaza_pts, shelter_pts, osm):
         ix = assign(arr)
         for p, i in zip(arr, ix):
             p["_nta"] = int(i)
@@ -346,7 +428,7 @@ def main():
         sel = (cell_nta == i) & live
         if sel.sum() == 0:
             sel = (cell_nta == i) & on_land
-        ms, mb, ma = m_street[sel], m_backed[sel], m_any[sel]
+        ms, mb, ma, mr = m_street[sel], m_backed[sel], m_any[sel], m_rec[sel]
         cnt = Counter(p["cat"] for p in dot if p["_nta"] == i)
         row = {
             "nta2020": pr["nta2020"], "name": pr["name"], "boro": pr["boro"], "ntatype": pr["ntatype"],
@@ -356,6 +438,8 @@ def main():
             "pops_seating": sum(1 for p in pops_seat if p["_nta"] == i),
             "plazas": sum(1 for p in plaza_pts if p["_nta"] == i),
             "bus_shelters": sum(1 for p in shelter_pts if p["_nta"] == i),
+            "osm_benches": sum(1 for p in osm if p["_nta"] == i),
+            "osm_benches_in_parks": sum(1 for p in osm if p["_nta"] == i and p["in_park"]),
             "cells": int(sel.sum()),
         }
         row["street_seats"] = row["backed"] + row["backless"] + row["dot_type_not_recorded"] + row["pops_seating"] + row["plazas"]
@@ -365,6 +449,8 @@ def main():
                 "median_min_street": round(float(np.median(ms)), 1),
                 "median_min_backed": round(float(np.median(mb)), 1),
                 "median_min_any": round(float(np.median(ma)), 1),
+                "median_min_recorded": round(float(np.median(mr)), 1),
+                "pct_over5_recorded": round(100 * float((mr > 5).mean()), 1),
                 "pct_over5_street": round(100 * float((ms > 5).mean()), 1),
                 "pct_over5_backed": round(100 * float((mb > 5).mean()), 1),
                 "pct_over5_any": round(100 * float((ma > 5).mean()), 1),
@@ -386,7 +472,7 @@ def main():
 
     def shares(mask):
         out = {}
-        for key, m in (("street", m_street), ("backed", m_backed), ("any", m_any)):
+        for key, m in (("street", m_street), ("backed", m_backed), ("any", m_any), ("recorded", m_rec)):
             v = m[mask]
             out[f"median_min_{key}"] = round(float(np.median(v)), 1)
             out[f"pct_over5_{key}"] = round(100 * float((v > 5).mean()), 1)
@@ -401,28 +487,38 @@ def main():
                "leaning_bar": sum(r["leaning_bar"] for r in rows_b),
                "dot_type_not_recorded": sum(r["dot_type_not_recorded"] for r in rows_b),
                "pops_seating": sum(r["pops_seating"] for r in rows_b), "plazas": sum(r["plazas"] for r in rows_b),
-               "bus_shelters": sum(r["bus_shelters"] for r in rows_b)}
+               "bus_shelters": sum(r["bus_shelters"] for r in rows_b),
+               "osm_benches": sum(r["osm_benches"] for r in rows_b),
+               "osm_benches_in_parks": sum(r["osm_benches_in_parks"] for r in rows_b),
+               "parks_bench_types": sum(1 for q in park_props if q["boro"] == b),
+               "parks_with_mapped_bench": sum(1 for q in park_props if q["boro"] == b and q["osm"])}
         rec.update(shares(res_mask & (cell_boro == b)))
         boros.append(rec)
     city = shares(res_mask)
     def enc(m):
-        v = np.where(np.isnan(m), 0, np.clip(np.round(m * 10), 0, 254))
+        v = np.where(np.isnan(m), 0, np.clip(np.ceil(m * 10), 0, 254))  # ceil, so "> 5 minutes" matches the tables exactly
         return v.astype(np.uint8).reshape(ny_, nx)
 
     rgba = np.dstack([enc(m_street), enc(m_backed), enc(m_any),
                       np.where(res_mask, 255, np.where(on_land, 160, 0)).astype(np.uint8).reshape(ny_, nx)])
     Image.fromarray(rgba).save(os.path.join(OUT, "walk.png"), optimize=True)
+    Image.fromarray(enc(m_rec)).save(os.path.join(OUT, "walk_recorded.png"), optimize=True)
     json.dump({
         "bounds": [lon0, lat0, lon1, lat1], "width": nx, "height": ny_, "cell_m": cell,
         "rows": "Web Mercator-regular, top row = north",
         "encoding": "value/10 = minutes, capped at 25.4; alpha 0 = water, 160 = parks and non-residential land, 255 = lived-in land (residential NTAs outside parks)",
-        "channels": {"r": "street seats", "g": "backed DOT benches", "b": "any seat incl. bus shelters and parks"},
+        "channels": {"r": "street seats", "g": "benches with a back, DOT and OpenStreetMap", "b": "any seat incl. bus shelters, OpenStreetMap benches and parks"},
+        "walk_recorded.png": "seats somebody has recorded; a park counts only where a bench is mapped. Same grid and encoding, one channel",
         "walk_model": "straight-line metres x 1.25 at 3 mph",
     }, open(os.path.join(OUT, "walk_meta.json"), "w"), indent=1)
 
 
     def strip(p):
         return {k: v for k, v in p.items() if not k.startswith("_")}
+
+    for g, q in zip(park_geoms, park_props):
+        c = g.representative_point()
+        q["lon"], q["lat"] = round(c.x, 5), round(c.y, 5)
 
     summary = {
         "fetched": FETCHED,
@@ -437,6 +533,13 @@ def main():
         "plazas": len(plaza_pts), "bus_shelters": len(shelter_pts),
         "parks_used": len(park_geoms), "park_type_counts": dict(park_type_counts),
         "street_seat_sites": len(street),
+        "osm_as_of": osm_raw["osm3s"]["timestamp_osm_base"],
+        "osm_benches": len(osm), "osm_dropped": dict(osm_drop), "osm_editors": len(osm_users),
+        "osm_in_parks": sum(1 for b in osm if b["in_park"]),
+        "osm_back": dict(Counter(b["back"] or "not recorded" for b in osm)),
+        "osm_by_year_last_edited": dict(sorted(Counter(b["edited"][:4] for b in osm).items())),
+        "parks_with_mapped_bench": sum(1 for q in park_props if q["osm"]),
+        "unmapped_parks_by_type": dict(Counter(q["type"] for q in park_props if not q["osm"])),
         "city": city,
         "res_ntas": len(res),
     }
@@ -451,6 +554,13 @@ def main():
         "dot": [[p["lon"], p["lat"], {"backed": "B", "backless": "L", "bar": "R", "unknown": "U", "unrecorded": "X"}[p["cat"]], p["yr"] or 0, p["addr"], p["sub"]] for p in dot],
         "pops": [[p["lon"], p["lat"], p["name"] or p["addr"], p["addr"], 1 if p["h24"] else 0, p["type"]] for p in pops_seat],
         "plazas": [[p["lon"], p["lat"], p["name"], p["on"], p["partner"]] for p in plaza_pts],
+        # OpenStreetMap: back code 1 yes, 0 no, 2 not recorded; index into parkNames, -1 outside a park
+        "parkNames": (names := sorted({b["park"] for b in osm if b["park"]})),
+        "osm": [[b["lon"], b["lat"], {"yes": 1, "no": 0, "": 2}[b["back"]],
+                 nix[b["park"]] if b["park"] else (-2 if b["in_park"] else -1)] for b in osm]
+        if (nix := {n: i for i, n in enumerate(names)}) is not None else [],
+        "unmapped": [[q["name"], q["type"], q["boro"], round(q["acres"], 1), q["lon"], q["lat"]]
+                     for q in sorted(park_props, key=lambda q: -q["acres"]) if not q["osm"]],
         "shelters": [[p["lon"], p["lat"], p["on"], p["x"]] for p in shelter_pts],
     }
     with open(os.path.join(OUT, "seats.json"), "w") as f:
@@ -466,13 +576,19 @@ def main():
             if not polys:
                 continue
             g = unary_union(polys)
-        pk.append({"type": "Feature", "properties": pr, "geometry": rgeo(g, 0.00008)})
+        pk.append({"type": "Feature", "properties": {k: pr[k] for k in ("name", "type", "acres", "osm")}, "geometry": rgeo(g, 0.00008)})
     with open(os.path.join(OUT, "parks.geojson"), "w") as f:
         json.dump({"type": "FeatureCollection", "features": pk}, f, separators=(",", ":"), ensure_ascii=False)
 
     pd.DataFrame(annual_rows).to_csv(os.path.join(OUT, "dot_installations_by_year.csv"), index=False)
     pd.DataFrame(boros).to_csv(os.path.join(OUT, "seating_by_borough.csv"), index=False)
     pd.DataFrame(sorted(res, key=lambda r: r["nta2020"])).to_csv(os.path.join(OUT, "seating_by_neighborhood_nta2020.csv"), index=False)
+
+    pd.DataFrame([{"osm_id": b["id"], "lat": b["lat"], "lon": b["lon"], "backrest": b["back"], "in_park": b["in_park"],
+                   "park": b["park"], "last_edited": b["edited"]} for b in osm]).to_csv(os.path.join(OUT, "osm_benches.csv"), index=False)
+    pd.DataFrame([{"park": q["name"], "type": q["type"], "borough": q["boro"], "acres": q["acres"], "lat": q["lat"], "lon": q["lon"]}
+                  for q in sorted(park_props, key=lambda q: -q["acres"]) if not q["osm"]]
+                 ).to_csv(os.path.join(OUT, "parks_without_mapped_benches.csv"), index=False)
 
     print(json.dumps(summary, indent=1))
     print(json.dumps(boros, indent=1))
