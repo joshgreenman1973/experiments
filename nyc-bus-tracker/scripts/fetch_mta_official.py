@@ -214,10 +214,14 @@ daily_wd = {m: wd_sum[m] / weekdays_in(m) for m in wd_sum
 # The MTA's own fare-evasion estimate, latest quarter. Shown next to the
 # boardings-to-taps ratio so readers have the real measure; the ratio is not one.
 FARE_EVASION_URL = 'https://data.ny.gov/Transportation/MTA-Bus-Fare-Evasion-Beginning-2019/uv5h-dfhp'
-fe_rows = soda('uv5h-dfhp', 'SELECT time_period, trip_type, fare_evasion ORDER BY time_period DESC LIMIT 20')
-fe_q = max((r['time_period'] for r in fe_rows if r.get('time_period')), default=None)
-fe = {r['trip_type']: float(r['fare_evasion']) for r in fe_rows
-      if r.get('time_period') == fe_q and r.get('fare_evasion') not in (None, '')}
+# Since Dec. 14, 2026 the dataset also carries monthly and per-route rows, and
+# its time_period column is now quarter. Keep to the systemwide quarterly rows.
+fe_rows = soda('uv5h-dfhp', "SELECT quarter, trip_type, fare_evasion WHERE time_grain = 'quarterly' AND spatial_grain = 'system' ORDER BY quarter DESC LIMIT 20")
+fe_q = max((r['quarter'] for r in fe_rows if r.get('quarter')), default=None)
+fe_latest = [r for r in fe_rows if r.get('quarter') == fe_q and r.get('fare_evasion') not in (None, '')]
+fe = {r['trip_type']: float(r['fare_evasion']) for r in fe_latest}
+if len(fe) != len(fe_latest):
+    die(f'uv5h-dfhp has more than one systemwide row per service type for {fe_q}')
 if not fe_q or not re.match(r'^\d{4}-Q[1-4]$', fe_q) or 'Local' not in fe or not 0 < fe['Local'] < 1:
     die(f'uv5h-dfhp returned no usable latest quarter: {fe_q} {fe}')
 fare_evasion = {
