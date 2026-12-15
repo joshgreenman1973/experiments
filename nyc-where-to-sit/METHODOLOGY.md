@@ -16,7 +16,7 @@ Version 3, Dec. 15, 2026. Rebuild with `python3 build_data.py` (add `--fetch` to
 
 ## Credit for the park benches
 
-NYC Parks publishes its properties, but no inventory of the benches in them. The park benches here were mapped by OpenStreetMap contributors, including the volunteers and fellows of [BetaNYC](https://www.beta.nyc/)'s [Mapping for Equity](https://www.beta.nyc/mapping-for-equity/) program, which began in 2023 to fill that gap. BetaNYC reports 2,203 benches mapped across 91 open spaces (its own total, undated). The download does not identify which benches came through the program. Anyone reusing `osm_benches.csv` or the OpenStreetMap part of `seats.json` must credit OpenStreetMap contributors and follow the Open Database License. Thanks to Noel Hidalgo of BetaNYC for pointing us to Mapping for Equity.
+NYC Parks publishes its properties, but no inventory of the benches in them. The park benches here were mapped by OpenStreetMap contributors, including the volunteers and fellows of [BetaNYC](https://www.beta.nyc/)'s [Mapping for Equity](https://www.beta.nyc/mapping-for-equity/) program, which began in 2023 to fill that gap. BetaNYC reports 2,203 benches mapped across 91 open spaces (its own total, undated). The download does not identify which benches came through the program. Anyone reusing `osm_benches.csv` or the OpenStreetMap part of `seats.json` must credit OpenStreetMap contributors and follow the Open Database License. Thanks to Noel Hidalgo of BetaNYC for recommending Mapping for Equity.
 
 **OpenStreetMap benches.** The query covers a box around the city and returned 21,749 objects. Dropped: 2,442 outside the city, 18 marked private, no access or customers only, and 128 indoors. Of the 19,161 kept, 12,803 are in or within about 10 meters of a Parks property; 14,107 are recorded as having a back, 1,895 as having none and 3,159 have no back recorded. One object may be one bench, one section of a continuous run or a whole row. In the full download of 21,749, 305 (1.4 percent) are within 1 meter of another object and could be double entries. Spot check, Dec. 15, 2026: the 104 objects at Maria Hernandez Park in Bushwick, laid over the city's 2024 aerial photos, follow the plaza edge, paths and playground where benches would be. Of the 6,358 outside parks, 452 are within 15 meters of a DOT bench or 12 meters of a bus shelter and may be duplicates; they are kept, and duplicates do not affect walking times.
 
@@ -31,7 +31,7 @@ NYC Parks publishes its properties, but no inventory of the benches in them. The
 - **Street seat:** a DOT bench (any type except leaning bar), a privately owned public space with required seating, or a DOT plaza.
 - **Backed bench:** a DOT bench recorded as backed, or an OpenStreetMap bench tagged `backrest=yes`.
 - **Any seat:** a street seat, a bus shelter, an OpenStreetMap bench, or the edge of an eligible park (sampled every 25 meters; anywhere inside the park counts as zero minutes).
-- **Any seat, without guessing about parks:** the same, except that a park counts only where a bench has been mapped.
+- **Recorded seats only:** the same, except that a park counts only where a bench has been mapped.
 
 ## Bench density by community district
 
@@ -54,17 +54,13 @@ The city is divided into 60-meter cells. Each cell gets the straight-line distan
 | | Median minutes | Beyond 5 minutes | Beyond 10 minutes |
 |---|---|---|---|
 | Any seat | 2.2 | 15.1% | 2.5% |
-| Any seat, without guessing about parks | 2.7 | 22.1% | 3.8% |
+| Recorded seats only | 2.7 | 22.1% | 3.8% |
 | Street seat | 4.1 | 41.6% | 17.4% |
 | Backed bench | 4.8 | 48.2% | 15.1% |
 
-Staten Island has the most lived-in land beyond 5 minutes: 37.4 percent for any seat, 46.9 percent without guessing about parks, 75.7 percent for a street seat and 67.0 percent for a backed bench. Manhattan has 0.1 percent beyond 5 minutes for any seat.
+Staten Island has the most lived-in land beyond 5 minutes: 37.4 percent for any seat, 46.9 percent for recorded seats only, 75.7 percent for a street seat and 67.0 percent for a backed bench. Manhattan has 0.1 percent beyond 5 minutes for any seat.
 
 **The shift from backed benches.** Of DOT installs from 2012 to 2016 with a recorded type, 68.9 percent were backed (1,116 of 1,620). From 2023 to 2026 it was 23.2 percent (612 of 2,635). Another 872 installs from 2023 to 2026 have no type recorded (187 in 2023, 49 in 2024, 261 in 2025 and 375 in 2026); if every one were backed, the backed share would still be 42.3 percent.
-
-## Changes from version 1
-
-Version 1 left out bus shelters and parks; said 877 recent benches were missing both a type and a date when about 600 more had a type but no date; listed the wrong breakdown of the 877 by year; counted 177 residential neighborhoods instead of 197; offered a "zero backed benches" filter that matched no neighborhood; gave the wrong mix of seats for Midtown–Times Square; described plazas as polygons when they are points; called leaning bars "angled" with no source; and used three different citywide totals.
 
 ## Limits
 
