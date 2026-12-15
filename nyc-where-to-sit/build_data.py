@@ -304,7 +304,10 @@ def main():
         q = shapely.Point(c["lon"], c["lat"])
         # ~60 m tolerance keeps benches on piers; the box also covers parts of New Jersey,
         # Westchester and Nassau, which this drops
-        if not len(nta_tree0.query(q, predicate="dwithin", distance=0.0006)):
+        # No tolerance along the land borders with Westchester and Nassau, where it would let in
+        # benches on the other side.
+        land_border = (q.y > 40.87 and q.x > -73.915) or q.x > -73.755
+        if not len(nta_tree0.query(q, predicate="dwithin", distance=0 if land_border else 0.0006)):
             osm_drop["outside the city"] += 1
             continue
         if tg.get("access") in ("private", "no", "customers"):

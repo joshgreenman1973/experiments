@@ -11,14 +11,14 @@ Version 3, Dec. 15, 2026. Rebuild with `python3 build_data.py` (add `--fetch` to
 | Pedestrian plazas (Department of Transportation) | [`5dck-9m6g`](https://data.cityofnewyork.us/d/5dck-9m6g) | 90 plaza points |
 | Bus stop shelters (Department of Transportation) | [`t4f2-8md7`](https://data.cityofnewyork.us/d/t4f2-8md7) | 3,312 |
 | Parks properties | [`enfh-gkve`](https://data.cityofnewyork.us/d/enfh-gkve) | 1,433 polygons |
-| Benches tagged `amenity=bench` on [OpenStreetMap](https://www.openstreetmap.org/), via the Overpass API | © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | 19,172 |
+| Benches tagged `amenity=bench` on [OpenStreetMap](https://www.openstreetmap.org/), via the Overpass API | © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | 19,161 |
 | 2020 Neighborhood Tabulation Areas with 2020 census population, clipped to the shoreline | `raw/nta2020_clipped.geojson` | 197 residential neighborhoods |
 
 ## Credit for the park benches
 
 NYC Parks publishes its properties, but no inventory of the benches in them. The park benches here were mapped by OpenStreetMap contributors, including the volunteers and fellows of [BetaNYC](https://www.beta.nyc/)'s [Mapping for Equity](https://www.beta.nyc/mapping-for-equity/) program, which began in 2023 to fill that gap. BetaNYC reports 2,203 benches mapped across 91 open spaces (its own total, undated). The download does not identify which benches came through the program. Anyone reusing `osm_benches.csv` or the OpenStreetMap part of `seats.json` must credit OpenStreetMap contributors and follow the Open Database License. Thanks to Noel Hidalgo of BetaNYC for pointing us to Mapping for Equity.
 
-**OpenStreetMap benches.** The query covers a box around the city and returned 21,749 objects. Dropped: 2,431 outside the city, 18 marked private, no access or customers only, and 128 indoors. Of the 19,172 kept, 12,803 are in or within about 10 meters of a Parks property; 14,115 are recorded as having a back, 1,895 as having none and 3,162 have no back recorded. One object may be one bench, one section of a continuous run or a whole row. In the full download of 21,749, 305 (1.4 percent) are within 1 meter of another object and could be double entries. Spot check, Dec. 15, 2026: the 104 objects at Maria Hernandez Park in Bushwick, laid over the city's 2024 aerial photos, follow the plaza edge, paths and playground where benches would be. Of the 6,369 outside parks, 452 are within 15 meters of a DOT bench or 12 meters of a bus shelter and may be duplicates; they are kept, and duplicates do not affect walking times.
+**OpenStreetMap benches.** The query covers a box around the city and returned 21,749 objects. Dropped: 2,442 outside the city, 18 marked private, no access or customers only, and 128 indoors. Of the 19,161 kept, 12,803 are in or within about 10 meters of a Parks property; 14,107 are recorded as having a back, 1,895 as having none and 3,159 have no back recorded. One object may be one bench, one section of a continuous run or a whole row. In the full download of 21,749, 305 (1.4 percent) are within 1 meter of another object and could be double entries. Spot check, Dec. 15, 2026: the 104 objects at Maria Hernandez Park in Bushwick, laid over the city's 2024 aerial photos, follow the plaza edge, paths and playground where benches would be. Of the 6,358 outside parks, 452 are within 15 meters of a DOT bench or 12 meters of a bus shelter and may be duplicates; they are kept, and duplicates do not affect walking times.
 
 **Coverage.** 462 of the 1,433 parks of bench-likely types have at least one mapped bench: 106 of 275 in Manhattan, 40 of 270 in the Bronx, 153 of 421 in Brooklyn, 128 of 381 in Queens and 35 of 86 on Staten Island. The other 971 are in `data/parks_without_mapped_benches.csv`. One mapped bench does not make a park complete, and none mapped does not mean a park has no benches.
 
@@ -32,6 +32,16 @@ NYC Parks publishes its properties, but no inventory of the benches in them. The
 - **Backed bench:** a DOT bench recorded as backed, or an OpenStreetMap bench tagged `backrest=yes`.
 - **Any seat:** a street seat, a bus shelter, an OpenStreetMap bench, or the edge of an eligible park (sampled every 25 meters; anywhere inside the park counts as zero minutes).
 - **Any seat, without guessing about parks:** the same, except that a park counts only where a bench has been mapped.
+
+## Bench density by community district
+
+Run `python3 build_density.py` after `build_data.py`. Output: `data/bench_density_by_community_district.csv` and `data/districts.geojson`.
+
+- **Districts:** the 59 [Community District Tabulation Areas](https://data.cityofnewyork.us/d/xn3r-zk6y) the Department of City Planning drew from whole census tracts to approximate the community districts. Their populations are exact 2020 census counts and their land areas come with the file. The edges differ slightly from the official district lines. Twelve more areas (large parks, airports, Jamaica Bay) belong to no district and are not ranked; they hold 1,457 benches.
+- **Benches:** 5,275 DOT benches (no leaning bars) plus 18,731 OpenStreetMap benches, 24,006 in all. 430 OpenStreetMap benches outside parks and within 15 meters of a DOT bench are dropped as probable duplicates.
+- **Measures:** benches divided by land square miles, and benches per 10,000 residents.
+- **Check:** counts, areas and rates were recomputed from the raw downloads with separate code. Bench totals and population (8,804,190) matched; areas matched within 0.4 percent; district counts differed only by benches on piers and one on a boundary. Against the official community district lines, 56 of the 59 districts kept their rank by square mile within three places. Longwood-Hunts Point and Fordham-Bedford Park-Norwood rank higher there and South Ozone Park-Howard Beach lower.
+- **Limit:** the all-benches count measures mapping effort as well as benches. The DOT-only count does not depend on volunteers, but it leaves out parks.
 
 ## Walking time
 
