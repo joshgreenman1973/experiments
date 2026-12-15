@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Caffeine vs. alcohol in New York City</title>
-<meta name="description" content="What New York City spends on alcohol and coffee, when bars and coffee places are open, and how many jobs each supports.">
+<meta name="description" content="What New York City spends on alcohol and coffee, when bars and coffee places are open, and how many jobs depend on each.">
 <meta property="og:title" content="Caffeine vs. alcohol in New York City">
 <meta property="og:description" content="What the city spends on each, when the places that sell them are open, and how many jobs they support.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -51,7 +51,7 @@ table.h.two{max-width:620px}
 <header class="head">
   <h1>Caffeine vs. alcohol</h1>
   <p class="finding">People spent an estimated <span id="f-alc"></span> billion on alcohol in New York City in 2022, roughly two and a half to five and a half times what they spent on coffee.</p>
-  <p class="lede">The coffee estimate runs from <span id="f-lo"></span> billion to <span id="f-hi"></span> billion. The range is wide because federal sales figures combine coffee with tea, soda, juice and other drinks without alcohol. But coffee and snack shops had twice as many jobs as bars in 2025.</p>
+  <p class="lede">The coffee estimate runs from <span id="f-lo"></span> billion to <span id="f-hi"></span> billion. The range is wide because federal sales figures combine coffee with tea, soda, juice and other drinks without alcohol. Alcohol also accounts for more jobs: about <span id="f-ja"></span> in 2025, compared with <span id="f-jl"></span> to <span id="f-jh"></span> for coffee. That estimate divides jobs at restaurants, hotels, stores and other businesses the way their sales are divided.</p>
 </header>
 
 <section class="fig" id="money">
@@ -73,6 +73,13 @@ table.h.two{max-width:620px}
 
 <section class="sec" id="jobs">
   <h2>Jobs</h2>
+  <p class="say" id="split-say"></p>
+  <p class="figcap" style="margin-top:22px"><span><b>Estimated jobs tied to each drink, 2025.</b> Each square is 100 jobs.</span></p>
+  <div id="jobunits"></div>
+  <p class="note" id="split-note"></p>
+  <p class="note" id="split-whole"></p>
+  <details style="margin-top:20px"><summary style="cursor:pointer;min-height:38px">Jobs by business type</summary><table class="h" id="split-table"></table><p class="note">A dash means no separate figure is available, so coffee served at places like hotels and delis isn’t counted.</p></details>
+  <h3 style="margin:44px 0 10px;font-size:1.2rem">Bars and coffee shops since 2015</h3>
   <p class="say" id="jobs-say"></p>
   <div class="readout" id="jobs-read"></div>
   <div class="plot" id="jobs-plot"></div>
@@ -142,15 +149,27 @@ function go(D){
     {t:`Coffee: ${bn(T.coffee_low)} billion to ${bn(T.coffee_high)} billion`,c:'cof',r:[
       ['Drinks at coffee and snack shops',T.coffee_shops],['Coffee made at home',T.coffee_home],
       ['Other drinks without alcohol',T.other_prepared,1,'at bars, restaurants and carts; an unknown share is coffee']]}];
-  function units(){
-    const box=$('units');box.innerHTML='';
+  const G=D.job_split,js=(...c)=>c.reduce((a,k)=>a+G.rows.find(r=>r.name===k).alcohol,0),jr=v=>n0(Math.round(v/100)*100);
+  const jgroups=[
+    {t:`Alcohol: about ${jr(G.alcohol)} jobs`,c:'alc',r:[
+      ['Full-service restaurants',js('Full-service restaurants')],['Bars and nightclubs',js('Bars and nightclubs')],
+      ['Limited-service restaurants and coffee shops',js('Limited-service restaurants','Coffee and snack shops')],
+      ['Arenas, theaters and concessions',js('Arenas, theaters, gyms and other venues','Concession and food service contractors','Movie theaters')],
+      ['Hotels, caterers and social clubs',js('Hotels','Caterers','Social and civic clubs')],
+      ['Liquor stores',js('Liquor stores')],['Supermarkets and delis',js('Supermarkets and delis')],
+      ['Other stores',js('Convenience stores and vending','Warehouse clubs and general stores','General stores in Manhattan','Gas stations with stores','Pharmacies','Specialty food shops')]]},
+    {t:`Coffee: ${jr(G.coffee_low)} to ${jr(G.coffee_high)} jobs`,c:'cof',r:[
+      ['Drinks at coffee and snack shops',G.coffee_shops],['Coffee made at home',G.coffee_home],
+      ['Other drinks without alcohol',G.other_prepared,1,'at bars and restaurants; an unknown share is coffee']]}];
+  function units(id,groups,per,M){
+    const box=$(id);box.innerHTML='';
     const w=box.clientWidth, side=w>=800, aw=side?w-272:w, rows=side?4:8;
-    const max=Math.max(...groups.flatMap(g=>g.r.map(r=>Math.ceil(Math.round(r[1]/1e7)/rows))));
+    const max=Math.max(...groups.flatMap(g=>g.r.map(r=>Math.ceil(Math.round(r[1]/per)/rows))));
     const p=Math.min(13,aw/max), s=p-Math.max(1.5,p*.2);
     for(const g of [groups[1],groups[0]]){
       const d=document.createElement('div');d.className='grp';d.innerHTML=`<h3>${g.t}</h3>`;
       for(const [name,v,open,extra] of g.r){
-        const n=Math.round(v/1e7);let q='';
+        const n=Math.round(v/per);let q='';
         for(let i=0;i<n;i++){const x=Math.floor(i/rows)*p,y=(i%rows)*p;
           q+=open?`<rect x="${(x+.6).toFixed(2)}" y="${(y+.6).toFixed(2)}" width="${(s-1.2).toFixed(2)}" height="${(s-1.2).toFixed(2)}" fill="none" stroke="var(--${g.c})" stroke-width="1.2"/>`
                  :`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" fill="var(--${g.c})"/>`}
@@ -214,12 +233,21 @@ function go(D){
     return draw;
   }
   const J=k=>D.jobs[k].filter(r=>r.year>=2015),jb=J('bars'),jc=J('coffee'),b1=jb.at(-1),c1=jc.at(-1);
-  $('jobs-say').textContent=`Coffee and snack shops averaged ${n0(c1.jobs)} jobs in 2025, compared with ${n0(b1.jobs)} at bars. Bar jobs paid more, an average of about $${n0(Math.round(b1.wages/b1.jobs/100)*100)} in 2025 compared with $${n0(Math.round(c1.wages/c1.jobs/100)*100)}. Bars lost about half their jobs in 2020 and had nearly all of them back by 2022. Coffee and snack shops lost about a quarter.`;
+  const Q=D.job_split,QR=Object.fromEntries(Q.rows.map(r=>[r.name,r])),h2=v=>n0(Math.round(v/100)*100);
+  $('f-ja').textContent=h2(Q.alcohol);$('f-jl').textContent=h2(Q.coffee_low);$('f-jh').textContent=h2(Q.coffee_high);
+  $('split-say').textContent=`Alcohol accounted for an estimated ${h2(Q.alcohol)} jobs in the city in 2025, and coffee for ${h2(Q.coffee_low)} to ${h2(Q.coffee_high)}. More than half the alcohol jobs were at full-service restaurants, about ${h2(QR['Full-service restaurants'].alcohol)}, compared with ${h2(QR['Bars and nightclubs'].alcohol)} at bars and nightclubs.`;
+  $('split-note').textContent=`Each business type’s jobs are divided the way its sales are. Alcohol was ${(S['Full-service restaurants'].alcohol_share*100).toFixed(1)}% of sales at full-service restaurants statewide in 2022, for example, so that share of their jobs is counted here. This treats a dollar of drinks and a dollar of food as taking the same amount of work to sell. It can overstate alcohol’s role if pouring a drink takes less labor than cooking a meal, and understate it if a restaurant couldn’t stay open without its bar. Jobs tied to home coffee are estimated from supermarkets’ jobs per dollar of sales.`;
+  $('split-whole').textContent=`Counting every job at bars, liquor stores and coffee shops, not just the share from drinks, gives ${h2(Q.alcohol_whole)} for alcohol and ${h2(Q.coffee_whole_low)} to ${h2(Q.coffee_whole_high)} for coffee. Neither count includes self-employed workers or suppliers. Beer, wine and liquor wholesalers had another ${h2(Q.wholesalers)} jobs in the four boroughs with published figures. There’s no separate count for coffee wholesalers.`;
+  $('split-table').innerHTML='<thead><tr><th>Business type, 2025</th><th class="n">All jobs</th><th class="n">From alcohol</th><th class="n">From other drinks</th></tr></thead><tbody>'+
+    Q.rows.map(r=>`<tr><td>${r.name}${r.withheld.length?`<small>Leaves out ${list(r.withheld)}</small>`:''}</td><td class="n">${n0(r.jobs)}</td><td class="n">${n0(r.alcohol)}</td><td class="n">${r.nonalc?n0(r.nonalc):'–'}</td></tr>`).join('')+
+    `<tr><td>Home coffee, sold at stores</td><td class="n">–</td><td class="n">–</td><td class="n">${n0(Q.coffee_home)}</td></tr>`+
+    `<tr class="tot"><td>Total</td><td></td><td class="n">${n0(Q.alcohol)}</td><td class="n">${n0(Q.coffee_high)}</td></tr></tbody>`;
+  $('jobs-say').textContent=`Coffee and snack shops had ${n0(c1.jobs)} jobs of all kinds in 2025, compared with ${n0(b1.jobs)} at bars. Bar jobs paid more, an average of about $${n0(Math.round(b1.wages/b1.jobs/100)*100)} compared with $${n0(Math.round(c1.wages/c1.jobs/100)*100)}. Bars lost about half their jobs in 2020 and had nearly all of them back by 2022. Coffee and snack shops lost about a quarter.`;
   const dj=lines('jobs',jb.map(r=>r.year),[{n:'Coffee and snack shops',c:'var(--cof)',v:jc.map(r=>r.jobs),li:3,dy:-14},{n:'Bars',c:'var(--alc)',v:jb.map(r=>r.jobs),li:3,dy:24}],n0,35000,5000,v=>v?v/1000+'K':'0',l=>l,l=>l);
   const row=(l,f)=>`<tr><td>${l}</td><td class="n">${f(c1)}</td><td class="n">${f(b1)}</td></tr>`;
   $('jobs-table').innerHTML=`<thead><tr><th>2025</th><th class="n">Coffee and snack shops</th><th class="n">Bars</th></tr></thead><tbody>`+
     row('Places',r=>n0(r.places))+row('Jobs',r=>n0(r.jobs))+row('Jobs per place',r=>(r.jobs/r.places).toFixed(1))+row('Average annual pay',r=>'$'+n0(Math.round(r.wages/r.jobs/100)*100))+row('Total pay',r=>Ms(r.wages))+'</tbody>';
-  $('jobs-note').textContent=`Pay includes reported tips and isn’t adjusted for hours worked. Coffee and snack shops include places that mainly sell items like doughnuts, bagels and ice cream. Full-service restaurants, which sell both coffee and alcohol, had ${n0(D.jobs.full.at(-1).jobs)} jobs in 2025, and liquor stores had ${n0(D.jobs.liquor.at(-1).jobs)}.`;
+  $('jobs-note').textContent='Pay includes reported tips and isn’t adjusted for hours worked. Coffee and snack shops include places that mainly sell items like doughnuts, bagels and ice cream.';
 
   const tb=D.tax.bars,tl=D.tax.liquor,yr=l=>l.slice(0,4)+'–'+l.slice(-2);
   $('tax-say').textContent=`In the tax year that began in March 2020, bars’ taxable sales fell to ${M(tb[7][1])} from ${M(tb[6][1])} the year before, while liquor stores’ rose to ${M(tl[7][1])}. Liquor store sales have fallen every year since. In the 2025–26 tax year, bars were at ${M(tb.at(-1)[1])} and liquor stores at ${M(tl.at(-1)[1])}.`;
@@ -240,7 +268,7 @@ function go(D){
   const tie=n=>{for(const c of n.childNodes){if(c.nodeType===3)c.data=c.data.replace(/(\d) (billion|million|a\.m\.|p\.m\.)/g,'$1\u00a0$2').replace(/New York/g,'New\u00a0York');else if(!/^(SCRIPT|svg|STYLE)$/.test(c.nodeName))tie(c)}};
   document.querySelectorAll('#f-alc,#f-lo,#f-hi').forEach(e=>{const t=e.nextSibling;t.data=t.data.replace(/^ /,'\u00a0')});
   $('bottled').textContent=`Soda, water, juice, energy drinks and bottled coffee and tea from stores, estimated at ${M(T.bottled)} in 2022. The figures don’t say how much of that had caffeine.`;
-  const all=()=>{units();hours();dj();dt()};all();tie(document.body);
+  const all=()=>{units('units',groups,1e7,M);units('jobunits',jgroups,100,v=>jr(v)+' jobs');hours();dj();dt()};all();tie(document.body);
   let w=innerWidth,t;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;clearTimeout(t);t=setTimeout(all,120)}});
 }
 </script>

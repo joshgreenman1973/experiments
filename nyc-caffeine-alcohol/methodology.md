@@ -1,6 +1,6 @@
 # Methodology: Caffeine vs. alcohol
 
-This page estimates what was spent on alcohol and coffee in New York City in 2022, shows when bars and coffee places are open, and compares their jobs. `build.py` collects everything and writes `data.json`, which the page reads.
+This page estimates what was spent on alcohol and coffee in New York City in 2022, shows when bars and coffee places are open, and estimates how many jobs depend on each. `build.py` collects everything and writes `data.json`, which the page reads.
 
 ## Alcohol sales, 2022
 
@@ -66,7 +66,33 @@ Bars are listings tagged as bars. OpenStreetMap listings in the file don't separ
 
 Each curve is the share of listed places open at the start of each half-hour. Places without posted hours aren't included. Opening hours don't measure sales.
 
-## Jobs and pay
+## Jobs tied to alcohol and coffee, 2025
+
+Bars and coffee shops aren't the only places where jobs depend on these drinks, so jobs are divided the same way as sales:
+
+    jobs tied to alcohol = city jobs in a business type × (statewide alcohol sales ÷ statewide total sales)
+
+City jobs are 2025 annual averages from the [Quarterly Census of Employment and Wages](https://www.bls.gov/cew/), private employers. The shares are the 2022 ones used for sales, the latest available. The business types match the sales table, with two exceptions: hotels use all lodging (721) in every borough, and general stores in Manhattan use all general merchandise (455).
+
+| | Jobs |
+|---|---|
+| Alcohol | 54,500 |
+| Full-service restaurants, included above | 29,100 |
+| Bars and nightclubs, included above | 12,300 |
+| Coffee, low: drinks at coffee and snack shops, plus home coffee | 13,600 |
+| Coffee, high: the low figure plus other prepared drinks without alcohol | 30,400 |
+
+Jobs tied to home coffee are home coffee sales divided by supermarkets' sales, times supermarkets' jobs, or about 1,300.
+
+Assumptions and limits:
+
+- A dollar of drinks is assumed to take as much work to sell as a dollar of anything else the business sells. The true figure could be higher or lower. Serving a drink may take less labor than cooking a meal, but a restaurant that needs its alcohol sales to stay open depends on them for all its jobs.
+- The 2022 sales shares may have changed by 2025, and the city mix may differ from the state's.
+- Staten Island's figures are withheld for food service contractors, caterers and social clubs, and the Bronx's for movie theaters, so those rows are slightly low.
+- Self-employed workers aren't counted. Neither are suppliers: beer, wine and liquor wholesalers (4248) had about 6,600 jobs outside Staten Island, where the figure is withheld, and some of that work serves customers outside the city. Coffee wholesalers are combined with other grocery wholesalers. Figures for breweries, distilleries and coffee roasters are withheld in several boroughs.
+- Counting every job at bars, liquor stores and coffee shops, not just the share from drinks, gives 58,400 for alcohol and 33,900 to 50,700 for coffee.
+
+## Jobs and pay at bars and coffee shops
 
 Source: the [Quarterly Census of Employment and Wages](https://www.bls.gov/cew/), private employers, annual averages for the five counties added together. Average pay is total wages divided by average jobs. A job counts the same whether it's full- or part-time. Staten Island's coffee and snack shop figures were withheld for 2017 and 2019 through 2024, so those years are slightly low. The chart starts in 2015 because the Bronx figure for 2014 was withheld.
 

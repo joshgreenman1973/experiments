@@ -155,6 +155,37 @@ def jobs():
     return out
 
 
+# jobs tied to each drink: city jobs in each business type x the drink's share of that type's sales
+JOB_PARTS = {'Hotels': [('721', ALL)], 'General stores in Manhattan': [('455', ['061'])]}  # where the job count needs a broader category
+
+
+def job_split(sales_rows, home_total, year=2025):
+    q = {}
+    for c in COUNTIES:
+        for r in csv.DictReader(io.StringIO(get(f'https://data.bls.gov/cew/data/api/{year}/a/area/36{c}.csv'))):
+            if r['own_code'] == '5': q[r['industry_code'], c] = None if r['disclosure_code'] == 'N' else int(r['annual_avg_emplvl'])
+    rows = []
+    for (name, ch, _, parts, *_), s in zip(TYPES, sales_rows):
+        assert name == s['name']
+        cells = [(c, q.get((code, c))) for code, cs in JOB_PARTS.get(name, parts) for c in cs]
+        n = sum(v for _, v in cells if v is not None)
+        rows.append(dict(name=name, channel=ch, jobs=n, withheld=[COUNTIES[c] for c, v in cells if v is None],
+                         alcohol=n * s['alcohol_share'], nonalc=n * s.get('nonalc_share', 0)))
+        print(f"  jobs {name:42} {n:8,}  alcohol {rows[-1]['alcohol']:8,.0f}  prepared {rows[-1]['nonalc']:8,.0f}  withheld {rows[-1]['withheld']}")
+    by = {r['name']: r for r in rows}
+    grocer = next(s for s in sales_rows if s['name'] == 'Supermarkets and delis')
+    home = home_total / grocer['city_sales'] * by['Supermarkets and delis']['jobs']
+    shops, alc = by['Coffee and snack shops']['nonalc'], sum(r['alcohol'] for r in rows)
+    other = sum(r['nonalc'] for r in rows) - shops
+    whole = [by[k] for k in ('Bars and nightclubs', 'Liquor stores')]
+    ws = [q.get(('4248', c)) for c in COUNTIES]
+    return dict(year=year, rows=rows, alcohol=alc, coffee_shops=shops, coffee_home=home, other_prepared=other,
+                coffee_low=shops + home, coffee_high=shops + home + other,
+                alcohol_whole=alc + sum(r['jobs'] - r['alcohol'] for r in whole),
+                coffee_whole_low=by['Coffee and snack shops']['jobs'] + home, coffee_whole_high=by['Coffee and snack shops']['jobs'] + home + other,
+                wholesalers=sum(v for v in ws if v is not None), wholesalers_withheld=[n for n, v in zip(COUNTIES.values(), ws) if v is None])
+
+
 # ---------------------------------------------------------------- taxable sales
 def taxable():
     q = ("select sales_tax_year,naics_industry_group,sum(taxable_sales_and_purchases) as s,count(*) as n "
@@ -201,6 +232,8 @@ if __name__ == '__main__':
     out['totals'] = dict(alcohol=a, alcohol_total=sum(a.values()), alcohol_se=sum(r['alcohol_se'] ** 2 for r in out['sales']) ** .5,
                          coffee_shops=shop, other_prepared=every - shop, coffee_home=home, coffee_low=shop + home, coffee_high=every + home,
                          bottled=sum(r.get('bottled', 0) for r in out['sales']))
+    out['job_split'] = job_split(out['sales'], home)
+    print({k: v for k, v in out['job_split'].items() if k != 'rows'})
     assert 5e9 < out['totals']['alcohol_total'] < 12e9
     json.dump(out, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data.json'), 'w'), separators=(',', ':'))
     print(json.dumps(out['totals'], indent=1))
