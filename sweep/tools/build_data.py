@@ -184,13 +184,15 @@ def main():
 
     # Signs only mark part of a block (one sign = a dot). Redraw each side along the street's own
     # centerline, corner to corner, pushed out to the side of the street the signs are on.
-    out_faces, pts, stats, face_phys = blockify(out_faces, pts, names)
+    out_faces, pts, stats, face_phys, face_sides, addresses = blockify(out_faces, pts, names)
     print("block geometry:", stats)
     visits = sweeper_stats(out_faces, face_phys, rules)
+    tickets = ticket_stats(out_faces, face_sides, addresses, rules)
 
     os.makedirs(OUT, exist_ok=True)
     json.dump({"source": "NYC DOT Parking Regulation Locations and Signs (nfid-uabd)", "pulled": pulled,
                "sweeps": {"source": "DSNY SweepNYC Street Cleaning (c23c-uwsm)", "from": visits["from"], "to": visits["to"]},
+               "tickets": {"source": "DOF Parking Violations Issued, code 21 (9mwx-gamw, pvqr-7yc4)", "from": tickets["from"], "to": tickets["to"]},
                "names": names, "rules": rules, "faces": out_faces}, open(os.path.join(OUT, "faces.json"), "w"), separators=(",", ":"))
     with open(os.path.join(OUT, "points.bin"), "wb") as fh:
         for la, lo in pts:
@@ -280,6 +282,95 @@ def sweeper_stats(faces, face_phys, rules):
     return v
 
 
+TICKETS = os.path.join(os.path.dirname(__file__), "cache", "tickets.json")
+MIN_TICKETS, MIN_TICKET_DAYS, SHARE = 15, 6, 2 / 3
+
+
+def house(s):
+    """'133-27' -> (133, 27), '845' -> (0, 845), '845A' -> (0, 845); None if it isn't a number."""
+    m = re.match(r"^(\d+)\s*-\s*(\d+)", s or "") or re.match(r"^()(\d+)", s or "")
+    return (int(m[1] or 0), int(m[2])) if m else None
+
+
+def ticket_stats(faces, face_sides, addresses, rules):
+    """Append to each face when street-cleaning tickets were written on it: [tickets, days with one,
+    window start, window end, tickets inside the window] or []. The window is the shortest run of
+    5-minute steps holding at least two-thirds of them.
+
+    A ticket has a street code, a house number and "front of" or "opposite", no coordinates. CSCL
+    gives every street segment the same code and the address range on its left and right. A ticket
+    counts for a face only if it was also written on the face's cleaning day and inside its posted
+    hours, which throws out nearly every ticket that really belongs to the other side."""
+    if not os.path.exists(TICKETS):
+        sys.exit("no tools/cache/tickets.json; run tools/fetch_tickets.py first")
+    t = json.load(open(TICKETS))
+    at = defaultdict(list)                       # (segment, L or R) -> faces
+    # A face's extra segments (service roads, the rest of a block that a side street splits) can also be
+    # the next block along. Count one only if no other face has it as its own matched block.
+    own = {(pid, lr) for sides in face_sides.values() for pid, lr, main in sides if main}
+    for i, sides in face_sides.items():
+        for pid, lr, main in sides:
+            if main or (pid, lr) not in own:
+                at[(pid, lr)].append(i)
+    hits, told, flip = defaultdict(list), Counter(), {"L": "R", "R": "L"}
+    if "--swap-sides" in sys.argv:      # a check on the matching: nearly nothing should match with sides reversed
+        at = defaultdict(list, {(pid, flip[lr]): v for (pid, lr), v in at.items()})
+    memo = {}
+    for b, code, hn, front, day, minute in t["rows"]:
+        k = (b, code, hn)
+        if k not in memo:
+            n, found = house(hn), set()
+            for pid, lr, lo, hi in addresses.get(b + code, []):
+                h = n
+                if h and lo[0] and not h[0] and h[1] >= 1000:      # Queens number typed without its hyphen
+                    h = divmod(h[1], 100)
+                if h and lo <= h <= hi and h[1] % 2 == lo[1] % 2:
+                    found.add((pid, lr))
+            memo[k] = found
+        found = memo[k]
+        if not found:
+            told["address not on the street map"] += 1; continue
+        if front == "O":
+            found = {(pid, flip[lr]) for pid, lr in found}
+        mine = {i for s in found for i in at.get(s, [])}
+        if not mine:
+            told["block side has no broom sign in Sweep"] += 1; continue
+        wd = (date(day // 10000, day // 100 % 100, day % 100).weekday() + 1) % 7
+        ok = False
+        for i in mine:
+            mask, start, end, _ = rules[faces[i][5][0]]
+            if mask & (1 << wd) and start <= minute <= end:
+                hits[i].append((day, minute)); ok = True
+        told["matched" if ok else "outside that side's posted day and hours"] += 1
+    rated, widths, offs = 0, [], []
+    for i, f in enumerate(faces):
+        h = hits.get(i, [])
+        days = len({d for d, _ in h})
+        if len(h) < MIN_TICKETS or days < MIN_TICKET_DAYS:
+            f.append([]); continue
+        end = rules[f[5][0]][2]
+        bins = Counter(min(m, end - 1) // 5 for _, m in h)
+        lo, hi = min(bins), max(bins)
+        best = None
+        for a in range(lo, hi + 1):
+            c = 0
+            for z in range(a, hi + 1):
+                c += bins[z]
+                if c >= SHARE * len(h):
+                    if best is None or (z - a, -c) < (best[1] - best[0], -best[2]):
+                        best = (a, z, c)
+                    break
+        a, z, c = best
+        f.append([len(h), days, a * 5, min(z * 5 + 5, end), c])
+        rated += 1; widths.append(f[-1][3] - a * 5)
+        ms = sorted(m for _, m in h); offs.append(ms[len(ms) // 2] - rules[f[5][0]][1])
+    total = len(t["rows"])
+    print(f"tickets {t['from']}..{t['to']}, {total}:", {k: f"{v} ({v / total:.1%})" for k, v in told.most_common()})
+    widths.sort(); offs.sort(); m = len(widths) // 2
+    print(f"  {rated} faces with a ticket window; median window {widths[m]} min; median ticket {offs[m]} min after the start")
+    return t
+
+
 CL_CACHE = os.path.join(os.path.dirname(__file__), "cache", "centerline.json")
 CL_API = "https://data.cityofnewyork.us/resource/inkn-q76z.json"
 
@@ -289,7 +380,7 @@ def fetch_centerline():
     import urllib.request, urllib.parse
     out, off = [], 0
     while True:
-        q = urllib.parse.urlencode({"$select": "the_geom,full_street_name,boroughcode,streetwidth,rw_type,objectid,physicalid",
+        q = urllib.parse.urlencode({"$select": "the_geom,full_street_name,boroughcode,streetwidth,rw_type,objectid,physicalid,b5sc,l_low_hn,l_high_hn,r_low_hn,r_high_hn",
                                     "$order": "objectid", "$limit": 50000, "$offset": off})
         for attempt in range(5):
             try:
@@ -334,17 +425,22 @@ def blockify(faces, pts, names):
     import math
     fresh = "--refresh" in sys.argv or "--refresh-centerline" in sys.argv
     rows = json.load(open(CL_CACHE)) if os.path.exists(CL_CACHE) and not fresh else fetch_centerline()
-    if rows and "physicalid" not in rows[0]:
-        rows = fetch_centerline()   # older cache, made before sweeper visits needed the segment ids
+    if not any("l_low_hn" in r for r in rows[:500]):
+        rows = fetch_centerline()   # older cache, made before tickets needed the address ranges
     LAT0, KX, KY = 40.7, 111320 * math.cos(math.radians(40.7)), 110574
     to_xy = lambda la, lo: ((lo + 74.0) * KX, (la - LAT0) * KY)
     to_ll = lambda x, y: (y / KY + LAT0, x / KX - 74.0)
 
     segs = []   # (boro, canon name, [xy...], width_m)
+    addresses = defaultdict(list)   # borough + street code -> (segment, L or R, low, high house number)
     for r in rows:
         g = r.get("the_geom")
         if not g:
             continue
+        for lr in "LR":
+            lo, hi = house(r.get(f"{lr.lower()}_low_hn")), house(r.get(f"{lr.lower()}_high_hn"))
+            if r.get("physicalid") and r.get("b5sc") and lo and hi and hi[1]:
+                addresses[r["b5sc"]].append((r["physicalid"], lr, min(lo, hi), max(lo, hi)))
         lines = g["coordinates"] if g["type"] == "MultiLineString" else [g["coordinates"]]
         for ln in lines:
             if len(ln) >= 2:
@@ -424,6 +520,7 @@ def blockify(faces, pts, names):
     compass = {"N": (0, 1), "S": (0, -1), "E": (1, 0), "W": (-1, 0)}
     new_faces, new_pts = [], []
     face_phys = {}   # new face index -> the CSCL physical ids of its street segments
+    face_sides = {}  # new face index -> [(physical id, L or R as CSCL draws it, True if it's the matched block itself)]
     stats = Counter()
     for f in faces:
         boro, on, side = names[f[0]], names[f[1]], f[4]
@@ -468,6 +565,14 @@ def blockify(faces, pts, names):
                     if abs(off) < 4 or (off > 0) == left:
                         beside.add(segs[i][4])
                 face_phys[len(new_faces)] = sorted(phys | beside)
+                ox, oy = (lx, ly) if left else (-lx, -ly)       # from the street toward this curb
+                sides = set()
+                for i in cand:
+                    if segs[i][4] in phys or segs[i][4] in beside:
+                        a, b = segs[i][2][0], segs[i][2][-1]
+                        dot = -(b[1] - a[1]) * ox + (b[0] - a[0]) * oy
+                        sides.add((segs[i][4], "L" if dot > 0 else "R", segs[i][4] in phys))
+                face_sides[len(new_faces)] = sorted(sides)
         if line is None:
             stats["kept sign points"] += 1
             if not cand:
@@ -478,7 +583,7 @@ def blockify(faces, pts, names):
         nf = list(f); nf[6] = len(new_pts); nf[7] = len(line_ll)
         new_faces.append(nf); new_pts += line_ll
     stats["points"] = len(new_pts)
-    return new_faces, new_pts, dict(stats), face_phys
+    return new_faces, new_pts, dict(stats), face_phys, face_sides, addresses
 
 
 if __name__ == "__main__":

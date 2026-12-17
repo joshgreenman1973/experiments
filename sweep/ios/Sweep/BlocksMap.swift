@@ -182,6 +182,9 @@ struct BlocksMapView: View {
                          : "Sweeper came \(sw.visited) of \(sw.days) cleaning days" + (sw.typical >= 0 && sw.visited >= 3 ? ", usually around \(Clock.text(Sweeper.round5(sw.typical)))" : ""))
                         .font(Theme.body(14)).foregroundStyle(sw.oftenSkipped ? Theme.orange : Theme.fg2)
                 }
+                if let t = s.ticketing, !t.spread(over: s.primary) {
+                    Text("Most tickets between \(Clock.text(t.start)) and \(Clock.text(t.end))").font(Theme.body(14)).foregroundStyle(Theme.fg2)
+                }
             }
         }
     }

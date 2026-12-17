@@ -75,6 +75,27 @@ struct Sweeper: Hashable, Codable {
     static func round5(_ m: Int) -> Int { Int((Double(m) / 5).rounded()) * 5 }
 }
 
+/// When street-cleaning tickets were written on a block side, from the Finance Department's records
+/// (NYC Open Data, violation code 21), matched by address in tools/build_data.py.
+struct Ticketing: Hashable, Codable {
+    let count: Int, days: Int        // tickets matched to this side, and the number of days they fell on
+    let start: Int, end: Int         // the shortest stretch (minutes after midnight) holding two-thirds of them
+    let inside: Int                  // how many fell in that stretch
+    let from: String, to: String     // "2025-12-10"
+
+    /// True when the stretch is nearly the whole posted window, so there is no peak worth naming.
+    func spread(over r: Rule?) -> Bool {
+        guard let r, r.end > r.start else { return false }
+        return Double(end - start) >= 0.7 * Double(r.end - r.start)
+    }
+    var spanText: String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        let g = DateFormatter(); g.locale = Locale(identifier: "en_US"); g.dateFormat = "MMM yyyy"
+        guard let a = f.date(from: from), let b = f.date(from: to) else { return "the past year" }
+        return "\(g.string(from: a)) to \(g.string(from: b))"
+    }
+}
+
 struct Spot: Identifiable, Hashable, Codable {
     let borough: String
     let street: String
@@ -85,6 +106,7 @@ struct Spot: Identifiable, Hashable, Codable {
     let line: [Coord]       // the sign positions along the curb
     var distance: Double    // meters from the car when it was matched
     var sweeper: Sweeper? = nil   // how often the broom really came (nil: not known for this side)
+    var ticketing: Ticketing? = nil   // when tickets get written here (nil: too few to say)
     var id: String { [borough, street, Names.blockKey(from, to), side].joined(separator: "|") }
 
     var primary: Rule? { rules.first }

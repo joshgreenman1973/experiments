@@ -67,6 +67,17 @@ TestFlight only: internal group "Me" and external group "Friends" (add each new 
   the period is left unrated rather than shown as never swept. The city releases these records
   about a month late, so this is a pattern, not live tracking. Idea from sweeptracker.nyc, which
   uses the same dataset; none of its code or numbers are used.
+- **Tickets:** DOF's Parking Violations Issued, violation code 21 (one dataset per fiscal year; ids in
+  `tools/fetch_tickets.py`, add the new one each summer). `python3 tools/fetch_tickets.py [months]`
+  downloads a year of them, without plates or summons numbers, to `tools/cache/tickets.json`. Tickets
+  have no coordinates, so `build_data.py` places each by street code + house number on the centerline's
+  left or right address range ("opposite" flips it), then keeps it only if it was written on that side's
+  posted day and hours. A side with 15 or more tickets on six or more days gets the shortest stretch
+  holding two-thirds of them. For Nov 28, 2025 to Nov 28, 2026: 1.72 million tickets, 82.6 percent
+  matched, 23,747 sides with a time. Check: `build_data.py --swap-sides` reverses left and right and
+  matches 7.4 percent (it also writes the data files, so run the normal build after). The idea of
+  showing ticket times comes from curb.guide, which does it for San Francisco; none of its code or
+  data is used.
 - **Holidays:** DOT's suspension calendar file,
   `https://www.nyc.gov/html/dot/downloads/misc/<year>-alternate-side.ics`. 2026 ships in the app;
   the app downloads this year and next each time it opens. nyc.gov returns 403 to curl's default

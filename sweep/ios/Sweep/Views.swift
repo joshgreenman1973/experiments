@@ -364,7 +364,9 @@ struct ParkedView: View {
                         }
                     }
 
-                    if let sw = spot.sweeper ?? store.data?.sweeper(for: spot) { SweeperBlock(sw: sw) }
+                    let known = store.data?.current(spot)
+                    if let sw = spot.sweeper ?? known?.sweeper { SweeperBlock(sw: sw) }
+                    if let t = spot.ticketing ?? known?.ticketing { TicketBlock(t: t, rule: spot.primary) }
 
                     Block("Reminders") {
                         if store.notificationsAllowed == false {
@@ -485,6 +487,32 @@ struct SweeperBlock: View {
     }
 }
 
+/// When street-cleaning tickets get written on this block side.
+struct TicketBlock: View {
+    let t: Ticketing
+    let rule: Rule?
+    var body: some View {
+        Block("Tickets") {
+            VStack(alignment: .leading, spacing: 8) {
+                if t.spread(over: rule) {
+                    Text("Tickets here are spread across the posted hours.").font(Theme.body(17, 600))
+                    Text("Sweep matched \(t.count.formatted()) street-cleaning tickets to this side, \(t.spanText).")
+                        .font(Theme.body(17))
+                } else {
+                    Text("Most are written between \(Clock.text(t.start)) and \(Clock.text(t.end)).").font(Theme.body(17, 600))
+                    Text("That’s \(t.inside.formatted()) of the \(t.count.formatted()) street-cleaning tickets Sweep matched to this side, \(t.spanText).")
+                        .font(Theme.body(17))
+                }
+                Text("A ticket can come at any time in the posted hours, even after the sweeper has passed.")
+                    .font(Theme.body(15)).foregroundStyle(Theme.fg2)
+                Text("From the Finance Department’s ticket records, matched by street address.")
+                    .font(Theme.body(14)).foregroundStyle(Theme.fg2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 struct Block<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
@@ -597,6 +625,7 @@ struct AboutView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     para("Where the hours come from", "Every current street-cleaning sign (the ones with the broom) in NYC DOT’s Parking Regulation Locations and Signs data, \(store.data.map { $0.pulled.isEmpty ? "" : "pulled \(pretty($0.pulled))" } ?? ""). Sweep groups the signs by block and side of the street and uses the hours most of them show. It has \(store.data?.faces.count.formatted() ?? "about 56,000") block sides. About 2,100 more are in the city’s records without a location, so Sweep can’t match them.")
                     para("When the sweeper really comes", "The Sanitation Department publishes when its street sweepers’ GPS passed each stretch of street (SweepNYC, on NYC Open Data). For each block side, Sweep counts the posted cleaning days \(store.data.map { $0.sweepsFrom.isEmpty ? "in recent months" : "from \(pretty($0.sweepsFrom)) to \(pretty($0.sweepsTo))" } ?? "in recent months") on which a sweeper passed during the posted hours (give or take half an hour), and the usual time it arrived. Holidays and days when the city’s data is thin are left out. The GPS marks the street, not the side, so a sweep during this side’s hours counts for this side. The city releases these records about a month late, so this is a pattern, not a live tracker.")
+                    para("When tickets get written", "The Finance Department publishes every parking ticket with its time and street address. Sweep takes the street-cleaning tickets \(store.data.map { $0.ticketsFrom.isEmpty ? "from the past year" : "from \(pretty($0.ticketsFrom)) to \(pretty($0.ticketsTo))" } ?? "from the past year"), uses the house number to find the block and side, and keeps those written on that side’s cleaning day and in its posted hours. The times shown are the shortest stretch that holds at least two-thirds of them. A side needs at least 15 tickets on six different days, or Sweep says nothing. Some addresses can’t be matched, so the counts run low. Sweep doesn’t download license plates.")
                     para("How it finds your side", "It takes your phone’s location and finds the nearest street-cleaning signs. Phones are often off by 5 to 10 meters, about the width of a street, so Sweep shows both sides of the nearest blocks and lets you pick. If a side has no broom sign in the records, it says so.")
                     para("Holidays", holidayText())
                     para("What it can’t know", "Snow and emergency suspensions, which the city announces through 311 and @NYCASP. Signs put up or changed after the data was pulled. Temporary no-parking signs for film shoots or construction. The posted sign is the rule.")

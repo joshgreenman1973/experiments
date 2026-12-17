@@ -21,6 +21,18 @@ for s in c { print("   ", s.title, s.between, s.rules.map(\.text), String(format
 check(c.first?.street == "UNION STREET" && c.first?.side == "S", "nearest is Union St south side")
 check(c.first?.primary?.text == "Thu 11:30 am–1 pm", "rule reads Thu 11:30 am–1 pm (got \(c.first?.primary?.text ?? "-"))")
 check(c.count > 1 && c[1].side == "N" && c[1].primary?.text == "Mon 11:30 am–1 pm", "second is the north side, Mon")
+if let t = c.first?.ticketing {
+    print("   ", "tickets", t.count, Clock.text(t.start), Clock.text(t.end), t.inside, t.spanText)
+    check(t.start >= 690 && t.end <= 780 && t.start < t.end, "ticket stretch sits inside the posted hours")
+    check(Double(t.inside) >= Double(t.count) * 2 / 3, "ticket stretch holds two-thirds of the tickets")
+    check(!t.spread(over: c[0].primary), "Union St tickets have a peak")
+} else { check(false, "Union St south side has ticket times") }
+do {    // cars saved before ticket times existed must still load
+    var o = try JSONSerialization.jsonObject(with: JSONEncoder().encode(c[0])) as! [String: Any]
+    o["ticketing"] = nil; o["sweeper"] = nil
+    let old = try JSONDecoder().decode(Spot.self, from: JSONSerialization.data(withJSONObject: o))
+    check(old.ticketing == nil && data.current(old)?.ticketing != nil, "an older saved car picks up ticket times")
+}
 check(Names.pretty("EAST  182 STREET") == "East 182nd Street", "pretty East 182nd Street")
 check(Names.pretty("ST JOHNS PLACE") == "St. Johns Place", "pretty St. Johns Place")
 check(Names.pretty("6 AVENUE") == "6th Avenue", "pretty 6th Avenue")
