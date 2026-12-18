@@ -144,6 +144,49 @@ UPSTREAM = [
 LEGACY_PAGES_PATH = "dynamic/pages/pages-build-deployment"
 
 
+_tokens = {}
+_tokens_lock = threading.Lock()
+
+
+def owner_env(args):
+    """Environment that runs a gh command as the account owning its repo.
+
+    gh answers as whichever account is active, and the active account changes
+    under us. Each account sees only its own private repos, so a scan as
+    vitalcity-nyc silently dropped 18 private joshgreenman1973 repos (Dec 18
+    2026), and scans the other way round never saw 12 of Vital City's. The
+    token applies to one command; the active account never changes."""
+    if not args or args[0] != "gh":
+        return None
+    owner = next((a for a in ACCOUNTS for x in args
+                  if x == a or x.startswith((a + "/", f"repos/{a}/"))), None)
+    if not owner:
+        return None
+    with _tokens_lock:
+        if owner not in _tokens:
+            p = subprocess.run(["gh", "auth", "token", "--user", owner],
+                               capture_output=True, text=True, timeout=30)
+            if p.returncode or not p.stdout.strip():
+                sys.exit(f"ci-triage: gh is not signed in as {owner} "
+                         "-- refusing to report a partial scan as complete")
+            _tokens[owner] = p.stdout.strip()
+    return dict(os.environ, GH_TOKEN=_tokens[owner])
+
+
+class LookupFailed(Exception):
+    """GitHub never answered, so this repo's health is unknown, not clean."""
+
+
+def must_gh_json(args):
+    """gh_json for calls where no answer must not read as 'nothing broken'."""
+    for attempt in range(3):
+        data = gh_json(args, timeout=30)
+        if data is not None:
+            return data
+        time.sleep(3 * (attempt + 1))
+    raise LookupFailed(" ".join(args))
+
+
 def sh(args, timeout=120):
     # subprocess.run(timeout=) kills only the direct child, then waits for the
     # pipes to close; if gh left a grandchild holding stdout, that wait never
@@ -151,7 +194,8 @@ def sh(args, timeout=120):
     # each command in its own session and kill the whole group on timeout.
     try:
         p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             text=True, start_new_session=True)
+                             text=True, start_new_session=True,
+                             env=owner_env(args))
     except Exception:
         return ""
     try:
@@ -252,8 +296,8 @@ def repos_for(account):
 def latest_run_per_workflow(nwo):
     """Only the newest run of each workflow matters -- an old failure that was
     later fixed is not a live problem."""
-    data = gh_json(["api", f"repos/{nwo}/actions/runs?per_page=60"], timeout=90)
-    page = (data or {}).get("workflow_runs", [])
+    data = must_gh_json(["api", f"repos/{nwo}/actions/runs?per_page=60"])
+    page = data.get("workflow_runs", [])
     seen, out = set(), []
     for run in page:
         wf = run.get("workflow_id")
@@ -267,13 +311,12 @@ def latest_run_per_workflow(nwo):
     # failing on Oct 18 2026 while the scan reported zero broken workflows.
     # Ask each active workflow not yet seen for its own latest run.
     if len(page) >= 60:
-        wfs = gh_json(["api", f"repos/{nwo}/actions/workflows?per_page=100"], timeout=90)
-        for w in (wfs or {}).get("workflows", []):
+        wfs = must_gh_json(["api", f"repos/{nwo}/actions/workflows?per_page=100"])
+        for w in wfs.get("workflows", []):
             if w.get("id") in seen or w.get("state") != "active":
                 continue
-            r = gh_json(["api", f"repos/{nwo}/actions/workflows/{w['id']}/runs?per_page=1"],
-                        timeout=60)
-            runs = (r or {}).get("workflow_runs", [])
+            r = must_gh_json(["api", f"repos/{nwo}/actions/workflows/{w['id']}/runs?per_page=1"])
+            runs = r.get("workflow_runs", [])
             if runs:
                 seen.add(w["id"])
                 out.append(runs[0])
@@ -374,8 +417,21 @@ def annotation_text(nwo, run_id):
     return "\n".join(out)[-3000:]
 
 
+# A sanity-check refusal is a decision, not a hiccup, even when the same log
+# also shows a network error the job retried and survived. Checked ahead of
+# TRANSIENT so a recovered "Connection reset" earlier in the log cannot turn a
+# validation failure into a re-run (sidewalk-sheds burned three re-runs on a
+# 70%-zombie sanity check this way, Nov 16 2026). Keep these phrases specific:
+# a guard that tripped *because* a fetch failed ("FAILED: 1 fetch(es)
+# errored") should still read as transient and is deliberately not listed.
+STRONG_GUARD = [
+    (r"VALIDATION FAILED|Refusing to publish|failed sanity checks",
+     "a data sanity check refused to publish"),
+]
+
+
 def classify(text):
-    for rules, kind in ((TRANSIENT, "transient"), (AUTH, "auth"),
+    for rules, kind in ((STRONG_GUARD, "guard"), (TRANSIENT, "transient"), (AUTH, "auth"),
                         (GUARD, "guard"), (UPSTREAM, "upstream")):
         for rx, why in rules:
             if re.search(rx, text, re.I | re.M):
@@ -450,13 +506,16 @@ def main():
         sys.exit(2)
 
     clones = local_clones()
-    findings = []
+    findings, unread = [], []
     _PROGRESS["total"] = len(repos)
     _PROGRESS["t0"] = time.time()
 
     def inspect_ticked(nwo):
         try:
             return inspect(nwo)
+        except LookupFailed as e:
+            unread.append({"repo": nwo, "lookup": str(e)})
+            return []
         finally:
             _tick(nwo)
 
@@ -473,8 +532,13 @@ def main():
         "generated_at": NOW.isoformat(),
         "repos_scanned": len(repos),
         "accounts": accounts,
+        "unread": unread,
         "findings": findings,
     }, indent=2))
+
+    for u in unread:
+        print(f"ci-triage: UNREAD {u['repo']} -- health unknown, GitHub gave no "
+              f"answer to: {u['lookup']}", file=sys.stderr)
 
     if not args.quiet:
         counts = {}

@@ -145,6 +145,19 @@ def build_queue(payload):
     for f in payload.get("findings", []):
         sig = signature(f)
         entry = state.get(sig, {})
+        if not entry.get("escalated_at") and f.get("run_id"):
+            # The error tail of one stale run can drift between scans (log
+            # noise), minting a new signature for a failure Josh already
+            # heard about. Same repo + workflow + run = same failure.
+            for other in state.values():
+                if (other.get("run_id") == f["run_id"]
+                        and other.get("repo") == f["repo"]
+                        and other.get("workflow") == f.get("workflow")
+                        and other.get("escalated_at")):
+                    entry = {**entry, "escalated_at": other["escalated_at"]}
+                    if hours_since(other["escalated_at"]) < ESCALATION_COOLDOWN_H:
+                        state.setdefault(sig, {})["escalated_at"] = other["escalated_at"]
+                    break
         action, reason = decide(f, entry)
         item = dict(f)
         item.pop("error", None)
@@ -161,6 +174,7 @@ def build_queue(payload):
         state[sig].update({
             "repo": f["repo"], "workflow": f.get("workflow"),
             "kind": f["kind"], "why": f.get("why"),
+            "run_id": f.get("run_id"),
             "last_seen": NOW.isoformat(),
         })
     save(state)
@@ -226,7 +240,11 @@ def main():
     queue = build_queue(payload)
     print(json.dumps({"generated_at": NOW.isoformat(),
                       "repos_scanned": payload.get("repos_scanned"),
+                      "unread": payload.get("unread", []),
                       "queue": queue}, indent=2))
+    for u in payload.get("unread", []):
+        print(f"UNREAD {u['repo']} -- health unknown, GitHub gave no answer",
+              file=sys.stderr)
 
     if not args.quiet:
         order = ["fix", "rerun", "escalate", "skip"]
