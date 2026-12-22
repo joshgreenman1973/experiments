@@ -1,0 +1,4 @@
+// node render.js outdir WxH sup start end step
+const {chromium}=require('playwright'),sv=require('./serve.js'),fs=require('fs');(async()=>{const [out,wh,sup,a,b,st]=process.argv.slice(2);const [w,h]=wh.split('x').map(Number);fs.mkdirSync(out,{recursive:true});const S=await sv.start();const B=await chromium.launch({args:sv.args});const p=await B.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.goto(`http://localhost:${S.port}/page.html`);await p.evaluate(([w,h,s])=>setup(w,h,s),[w,h,+sup]);
+const t0=Date.now();let n=0;for(let i=+a;i<+b;i+=+st){const f=`${out}/${String(i).padStart(5,'0')}.jpg`;if(fs.existsSync(f))continue;const d=await p.evaluate(i=>frame(i),i);fs.writeFileSync(f+'.tmp',Buffer.from(d,'base64'));fs.renameSync(f+'.tmp',f);n++}
+console.log(`done ${n} frames, ${((Date.now()-t0)/Math.max(n,1)).toFixed(0)} ms each`);await B.close();S.close()})()

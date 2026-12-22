@@ -1,0 +1,3 @@
+const http=require('http'),fs=require('fs'),path=require('path');const W=process.env.WS_WORK;
+exports.start=()=>new Promise(r=>{const s=http.createServer((q,a)=>{const u=q.url.split('?')[0];const f=u.startsWith('/data/')?path.join(W,u):path.join(__dirname,u.replace('/src/','/'));fs.readFile(f,(e,d)=>{if(e){a.writeHead(404);return a.end()}a.writeHead(200,{'content-type':u.endsWith('.html')?'text/html':u.endsWith('.js')?'text/javascript':'application/octet-stream'});a.end(d)})}).listen(0,()=>r({port:s.address().port,close:()=>s.close()}))});
+exports.args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'];

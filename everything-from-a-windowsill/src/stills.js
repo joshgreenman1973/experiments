@@ -1,0 +1,5 @@
+// node stills.js out.png WxH s1 s2 ... -> contact sheet pieces
+const {chromium}=require('playwright'),sv=require('./serve.js');(async()=>{const [out,wh,...ss]=process.argv.slice(2);const [w,h]=wh.split('x').map(Number);const S=await sv.start();const b=await chromium.launch({args:sv.args});const p=await b.newPage();p.on('console',m=>console.log(m.text()));p.on('pageerror',e=>console.log('ERR',e.message));await p.goto(`http://localhost:${S.port}/page.html`);
+let t=Date.now();const sup=+(process.env.SUP||1);await p.evaluate(([w,h,sup])=>init(document.getElementById('c'),'/data/',w,h,sup),[w,h,sup]);console.log('init',Date.now()-t);
+for(const a of ss){const [s,o]=a.split('@');t=Date.now();try{const d=await p.evaluate(([s,o])=>{render(+s,20+(+s)*2.4,o?JSON.parse(o):{});const e=gl.getError();if(e)console.log('glerr',e);return document.getElementById('c').toDataURL('image/png')},[s,o]);require('fs').writeFileSync(`${out}_${s}${o?'x':''}.png`,Buffer.from(d.split(',')[1],'base64'));console.log(s,Date.now()-t,'ms')}catch(e){console.log(s,e.message.slice(0,600))}}
+await b.close();S.close()})()

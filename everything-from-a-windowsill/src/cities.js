@@ -1,0 +1,1 @@
+const c=require(process.env.WS_WORK+'/dl/x_all-the-cities-3.1.0/package/index.js');require('fs').writeFileSync(process.env.WS_WORK+'/data/cities.csv',c.map(c=>[...c.loc.coordinates,c.population].join()).join('\n'));console.log(c.length)
