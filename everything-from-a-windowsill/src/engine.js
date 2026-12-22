@@ -77,7 +77,7 @@ function glow(p,U,col,size,core,spike=0){use('glow',{p,U,size,col,core,spike});i
 function render(s,T,o={}){cs=s;cT=T;cW=10**s;const Vo=camera(s),damp=(1-ss(-5.2,-4.3,s))*(1-.8*ss(-7.5,-6.9,s)*(1-ss(-6.1,-5.4,s))),Vi=rotm((.35*Math.sin(T*.16)+.25)*damp,(-.22+.1*Math.sin(T*.11))*damp);bind(RT.acc);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
  const cmb=o.cmb??ss(26.02,26.62,s)**1.6;
  if(s>4.35&&cmb<1)space(s,T,Vo);
- V=Vi;if(s>-5.75&&s<-1.2){bind(RT.acc,false);depth(false);blend(null);const dim=(1-ss(-2.45,-1.6,s))*(.9-.35*(1-ss(-5.,-4.,s)))*ss(-5.75,-5.25,s);use('retina',{dim});quad();if(s>-4.7){blend('over');use('vessel',{dim});inst(B.vessels,4)}}
+ V=Vi;if(s>-5.75&&s<-1.2){bind(RT.acc,false);depth(false);blend(null);const dim=(1-ss(-2.45,-1.6,s))*(.9-.35*(1-ss(-5.,-4.,s)))*ss(-5.75,-5.25,s);use('retina',{dim});quad();if(s>-5.){blend('over');use('vessel',{dim,op:ss(-5.,-4.4,s)});inst(B.vessels,4)}}
  if(s>-2.45&&s<5.1){V=Vo;city(s,T,o)}
  V=Vi;
  let k;if((k=win(s,-6.15,-6.1,-4.25,-3.85))>0)rbc(s,T,k);
