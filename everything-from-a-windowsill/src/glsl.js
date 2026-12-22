@@ -22,11 +22,15 @@ const GOUT=`layout(location=0) out vec4 g0;layout(location=1) out vec4 g1;layout
 const ZN=`float zn(vec3 p,float z){float k=floor(z),f=z-k,a=exp2(k);return mix(vn(p*a*2.+k*17.),vn(p*a*4.+k*17.+17.),f);}
 float zfbm(vec3 p,float z){return .70*zn(p,z)+.26*zn(p.yzx+4.1,z+1.)+.04*zn(p.zxy+7.7,z+1.7);}
 `;
+// the same idea with no seams: every octave is fixed in space, fades in, shrinks and fades out
+const ZS=`float zs(vec3 p,float z,vec3 d){float k=floor(z),f=z-k,n=0.;for(int i=0;i<3;i++){float x=float(i)+f,b=sin(x*PI/3.);n+=b*b*vn(p*exp2(x)+(float(i)-k)*17.+d);}return n/1.5;}
+float zf(vec3 p,float z,vec3 d){return clamp(.5+1.22*(.72*zs(p*2.,z,d)+.28*zs(p.yzx*4.6,z,d.zxy+31.)-.5),0.,1.);}
+`;
 const S={};
-S.fire={v:VQ,f:HEAD+FS+ZN+`out vec4 o;uniform float R,mode,gain;   // mode 0: inside the proton, 1: the first light
+S.fire={v:VQ,f:HEAD+FS+ZN+ZS+`out vec4 o;uniform float R,mode,gain;   // mode 0: inside the proton, 1: the first light
 void main(){vec3 ro,rd;ray(ro,rd);float z=mode<.5?s*3.3219:T*.22;vec3 c=vec3(0);float a=0.;float j=h21(gl_FragCoord.xy+fract(T)*71.);
  for(int i=0;i<44;i++){float t=(float(i)+.3+j*.4)/44.*2.1;vec3 p=ro+rd*t;float r=length(p)/R;if(mode<.5&&r>1.25)continue;
-  vec3 q=p+vec3(0,T*.05,T*.09);float w=zfbm(q*1.5,mode<.5?fract(z)-0.+1.:1.3);float n=zfbm(q*2.2+w*2.4+T*.12,mode<.5?1.+fract(z*.5):1.2);
+  vec3 q=p+vec3(0,T*.05,T*.09);float w,n;if(mode<.5){w=zf(p*1.5,z,vec3(0,T*.15,T*.27));n=zf(p*2.2+(w-.5)*2.4,z+.5,vec3(T*.3));}else{w=zfbm(q*1.5,1.3);n=zfbm(q*2.2+w*2.4+T*.12,1.2);}
   float d=smoothstep(.44,.74,n);float e=mode<.5?smoothstep(1.02,.55,r):1.;d*=e;
   vec3 k=mix(vec3(.34,.018,.02),vec3(1.,.20,.02),smoothstep(.0,.45,d));k=mix(k,vec3(1.,.64,.22),smoothstep(.55,1.,d));k=mix(k,vec3(.45,.06,.35),.22*smoothstep(.62,.3,w)*e);
   float A=(1.-a)*d*.24;c+=k*(.05+1.25*d*d*d)*A;a+=A;}
@@ -40,7 +44,7 @@ void main(){vec3 p=a.xyz;float r=1.;c=vec4(.5);em=0.;float k=a.w;
  if(mode==0){p+=.10*sin(T*3.+float(gl_InstanceID)*vec3(1.3,2.1,3.7));r=.93;c=k>.5?vec4(.95,.20,.05,1):vec4(.30,.42,.62,0);em=k>.5?.32:.08;}
  if(mode==1){float hm=b.y;r=k==0.?1.7:k==1.?1.55:k==2.?1.5:k==3.?1.8:1.35;
   c.rgb=k==0.?vec3(.30,.29,.31):k==1.?vec3(.12,.27,.85):k==2.?vec3(.85,.10,.07):k==3.?vec3(.95,.72,.12):vec3(1.,.30,.045);
-  if(hm<.5){float d=length(p);float g=smoothstep(d*.034-.25,d*.034+.12,grow*1.55)*step(.001,grow);float fr=smoothstep(-4.5,-1.5,p.z);g=min(g,mix(1.,smoothstep(.72,1.,grow),fr));r*=g;
+  if(hm<.5){float d=length(p);float g=smoothstep(d*.034-.25,d*.034+.12,grow*1.55)*smoothstep(0.,.16,grow);float fr=smoothstep(-4.5,-1.5,p.z);g=min(g,mix(1.,smoothstep(.72,1.,grow),fr));r*=g;
    vec3 ch=b.x<.5?vec3(.62,.07,.07):b.x<1.5?vec3(.74,.24,.17):b.x<2.5?vec3(.50,.04,.09):vec3(.80,.32,.24);c.rgb=mix(ch,c.rgb,.13+.0*k);}
   else {r*=mix(.30,.95,smoothstep(.25,.9,grow));if(k==4.){r=mix(.62,1.3,grow);em=.55;}else if(b.y<1.5)c.rgb=mix(c.rgb,vec3(.75,.16,.05),.5);else c.rgb=mix(c.rgb,vec3(.95,.55,.25),k==0.?.45:0.);}
  }

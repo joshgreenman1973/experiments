@@ -112,7 +112,7 @@ function city(s,T,o){const W=cW;gb();const vis=1-ss(4.55,5.05,s);const fo=Math.m
  resolve({kd:nrm(viewOf(nrm([-.35,-.45,.8]))),kc:[.10,.135,.225],fd:nrm(viewOf([0,0,1])),fc:[.030,.042,.080],ac:[.020,.023,.036],aoR:.035,aoS:s<-.6?.5:.95,spec:.12,bg0:[.045,.040,.050],bg1:[.026,.028,.044],fog:fogk,fz0:s<1.5?1.1:.8,fogc:[.052,.043,.050],bga:1});
  bind(RT.l,false);depth(true);add();
  if(s>1.2){use('pts',{mode:3,M:ID,off:[0,0,GZ+5.5],U:1,gain:lerp(.85,1.7,ss(2.6,3.7,s))*lerp(1,.55,ss(4.2,4.8,s)),tile:[0,0,0],mlim:0,scl:0});pts(B.lamps);if(s<4.3){use('pts',{mode:4,M:Muv,off:[0,0,GZ+5.8],U:1,gain:.9*(1-ss(3.5,4.3,s)),tile:[0,0,0],mlim:0,scl:0});pts(B.cars)}}
- if(s>-.75&&s<3.4){blend('over');for(const e of[0,1,2]){const L0=Math.pow(3,Math.floor(Math.log(W*1.2)/Math.log(3))+e),f=1;const ph=Math.log(W*1.2)/Math.log(3);const fr=ph-Math.floor(ph);const al=(e===0?1-fr:e===2?fr:1);use('snow',{M:ID,box:L0*1.5,alpha:.85*al*ss(-.75,-.1,s)*(1-ss(2.7,3.4,s))});gl.bindVertexArray(X.empty);gl.drawArrays(gl.POINTS,0,e*5000+2600)}}
+ if(s>-.75&&s<3.4){blend('over');for(const e of[0,1,2]){const L0=Math.pow(3,Math.floor(Math.log(W*1.2)/Math.log(3))+e),f=1;const ph=Math.log(W*1.2)/Math.log(3);const fr=ph-Math.floor(ph);const al=(e===0?1-fr:e===2?fr:1);use('snow',{M:ID,box:L0*1.5,alpha:.85*al*ss(-.75,-.1,s)*(1-ss(2.7,3.4,s))});gl.bindVertexArray(X.empty);gl.drawArrays(gl.POINTS,0,Math.max(0,Math.round((e+1-fr)*5000-2400)))}}
  gl.depthMask(true);const t=s<.6||s>1.2&&s<2.9?dof(s<.6?.012:.010,s<.6?1.02:1.):RT.l.t[0];over(t,vis);
  const c=win(s,3.45,3.9,3.98,4.55);if(c>0){bind(RT.half);blend(null);depth(false);use('cloud',{a:c});quad();over(RT.half.t[0],c)}}
 const AU=1.496e11,PC=3.0857e16;
