@@ -3,7 +3,7 @@
 A 2:43 narrated film: one continuous zoom across 43 powers of ten, rendered entirely from code (WebGL2, headless Chromium).
 
 Rebuild: set `WS_WORK` to a working folder with the source data in `dl/`, then run
-`sky.py hb.py web.py cat.py extras.py cities.js geo.py narrate.py timeline.py score.py`, then `all.sh` (frames), then `encode.sh` (a master, plus 1080p AV1 and 720p H.264 for the page), then `page_build.py`.
+`sky.py hb.py web.py cat.py extras.py cities.js geo.py narrate.py timeline.py score.py`, then `all.sh` (frames), then `encode.sh` (a 1080p master, and the 720p file the page uses), then `page_build.py`.
 `stills.js` renders single frames at any scale.
 
 - `glsl.js` shaders; `engine.js` scenes and camera; `overlay.js` scale bar, place names, title
