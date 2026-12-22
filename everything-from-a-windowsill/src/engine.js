@@ -88,7 +88,7 @@ function render(s,T,o={}){cs=s;cT=T;cW=10**s;const Vo=camera(s),damp=(1-ss(-5.2,
  if((k=win(s,-14.75,-14.4,-9.8,-9.3))>0&&s>-12.75){bind(RT.acc,false);depth(false);add();const b=ss(-12.75,-12.3,s)*(1-ss(-10.2,-9.7,s));glow([0,0,0],1,[1.6*b,.75*b,.32*b],.05,.0022+.006*(1-ss(-12.9,-12.2,s)),.10)}
  if((k=win(s,-15.,-14.55,-12.55,-12.2))>0)nucleus(s,T,k);
  if((k=o.fire??(1-ss(-14.75,-14.3,s)))>0){bind(RT.half);blend(null);depth(false);const R=.84e-15/cW;use('fire',{R,mode:0,gain:1.0+(o.flash??0)});quad();over(RT.half.t[0],k)}
- if(cmb>0){V=Vo;bind(RT.half);blend(null);depth(false);use('fire',{R:1,mode:1,gain:.7+cmb*.5});quad();over(RT.half.t[0],cmb)}
+ if(cmb>0){V=s<0?camera(26.66):Vo;bind(RT.half);blend(null);depth(false);use('fire',{R:1,mode:1,gain:.7+cmb*.5});quad();over(RT.half.t[0],cmb)}
  post(o)}
 function nucleus(s,T,k){gb();use('sph',{mode:0,U:1e-15,off:[0,0,0],grow:1});inst(B.nucleus,4);resolve({kd:nrm([-.5,.7,.6]),kc:[.62,.56,.50],fd:nrm([.8,-.4,.3]),fc:[.10,.15,.34],ac:[.03,.03,.055],aoR:.07,aoS:1.1,spec:.5,bga:0});bind(RT.l,false);over(RT.l.t[0],k);bind(RT.acc,false);add();depth(false);const w=.30*cl(8e-15/cW*1.2,.05,1);glow([-.3,0,-3.26],1e-15,[.30*k,.10*k,.045*k],w*1.6,.30)}
 function molecule(s,T,k){gb();const grow=ss(-9.2,-8.2,s);use('sph',{mode:1,U:1e-10,off:[0,0,0],grow});inst(B.hb,4);if(grow<.95){use('tube',{U:1e-10,zoff:0,M:ID,col:[.42,.30,.26],snow:0,upv:[0,1,0]});inst(B.bonds,4)}
