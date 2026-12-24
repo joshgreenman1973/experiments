@@ -1232,27 +1232,21 @@ header .subtitle {
     // specific call type or borough is selected. Without a filter we sample
     // the most recent N records rather than fetch the universe.
     var MAX_RECORDS = 300000;
-    var PAGE = 50000;
     var collected = [];
 
     try {
-      var offset = 0;
-      while (collected.length < MAX_RECORDS) {
-        var params = new URLSearchParams({
-          "$where": whereClause,
-          "$select": "add_ts,arrivd_ts,nypd_pct_cd,typ_desc,boro_nm,cip_jobs",
-          "$limit": String(PAGE),
-          "$offset": String(offset),
-          "$order": "add_ts DESC"
-        });
-        var response = await fetch(API_BASE + "?" + params.toString());
-        if (!response.ok) throw new Error("API returned status " + response.status);
-        var chunk = await response.json();
-        if (!Array.isArray(chunk)) throw new Error("Unexpected API response format");
-        collected = collected.concat(chunk);
-        if (chunk.length < PAGE) break;
-        offset += PAGE;
-      }
+      // One request for everything. Paging through 50,000 at a time took longer, and rows
+      // that share a timestamp could repeat or drop out between pages.
+      var params = new URLSearchParams({
+        "$where": whereClause,
+        "$select": "add_ts,arrivd_ts,nypd_pct_cd,typ_desc,boro_nm,cip_jobs",
+        "$limit": String(MAX_RECORDS),
+        "$order": "add_ts DESC"
+      });
+      var response = await fetch(API_BASE + "?" + params.toString());
+      if (!response.ok) throw new Error("API returned status " + response.status);
+      collected = await response.json();
+      if (!Array.isArray(collected)) throw new Error("Unexpected API response format");
       allRecords = collected;
       processData(collected);
     } catch (err) {

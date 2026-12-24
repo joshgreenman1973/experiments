@@ -2175,10 +2175,15 @@ async function loadWho() {
     '$limit': '10'
   });
 
-  try {
-    const [personType, injury, pedAction, age, safety] = await Promise.all([personTypeP, injuryP, pedActionP, ageP, safetyP]);
+  // Each chart draws when its own query lands. The city's server can take a minute on
+  // one of these, and that shouldn't hold up the other four.
+  const draw = (promise, wrapId, render) => promise.then(render).catch(e => {
+    console.error('Who load error:', wrapId, e);
+    document.getElementById(wrapId).textContent = 'The city’s data server didn’t answer. Reload to try again.';
+  });
 
-    // Person type donut
+  // Person type donut
+  draw(personTypeP, 'personTypeChartWrap', personType => {
     const ptWrap = document.getElementById('personTypeChartWrap');
     ptWrap.innerHTML = '<canvas></canvas>';
     const ptColorMap = { 'Occupant': COLORS.blue, 'Pedestrian': COLORS.purple, 'Bicyclist': COLORS.cyan };
@@ -2202,7 +2207,10 @@ async function loadWho() {
       }
     });
 
-    // Injury severity
+  });
+
+  // Injury severity
+  draw(injuryP, 'injuryChartWrap', injury => {
     const injWrap = document.getElementById('injuryChartWrap');
     injWrap.innerHTML = '<canvas></canvas>';
     const injColorMap = { 'Injured': COLORS.amber, 'Killed': COLORS.red, 'Unspecified': COLORS.gray };
@@ -2226,7 +2234,10 @@ async function loadWho() {
       }
     });
 
-    // Ped action
+  });
+
+  // Ped action
+  draw(pedActionP, 'pedActionChartWrap', pedAction => {
     const paWrap = document.getElementById('pedActionChartWrap');
     paWrap.innerHTML = '<canvas></canvas>';
     new Chart(paWrap.querySelector('canvas'), {
@@ -2256,7 +2267,10 @@ async function loadWho() {
       }
     });
 
-    // Age histogram - bucket into 5-year groups
+  });
+
+  // Age histogram - bucket into 5-year groups
+  draw(ageP, 'ageChartWrap', age => {
     const ageBuckets = {};
     age.forEach(d => {
       const a = parseInt(d.person_age);
@@ -2294,7 +2308,10 @@ async function loadWho() {
       }
     });
 
-    // Safety equipment
+  });
+
+  // Safety equipment
+  draw(safetyP, 'safetyChartWrap', safety => {
     const safeWrap = document.getElementById('safetyChartWrap');
     safeWrap.innerHTML = '<canvas></canvas>';
     new Chart(safeWrap.querySelector('canvas'), {
@@ -2323,9 +2340,7 @@ async function loadWho() {
         }
       }
     });
-  } catch (e) {
-    console.error('Who load error:', e);
-  }
+  });
 }
 
 // ===== EXPLORER =====

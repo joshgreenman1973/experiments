@@ -455,7 +455,7 @@
   <div class="loading-spinner"></div>
   <h2>Loading SPARCS Data</h2>
   <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-  <div class="progress-text" id="progressText">Connecting to Health Data NY...</div>
+  <div class="progress-text" id="progressText">Hospital discharges, 2009 to 2024</div>
 </div>
 
 <div class="container" id="mainContent" style="display:none;">
@@ -804,35 +804,11 @@ function qHospCCSR(id) {
   return `${BASE}${id}.json?$select=${encodeURIComponent('facility_name,hospital_county,count(*) as cnt')}&$where=${encodeURIComponent(w)}&$group=${encodeURIComponent('facility_name,hospital_county')}&$limit=5000`;
 }
 
-async function fetchYear(year) {
-  const id = DATASETS[year], isCCS = CCS_YEARS.has(year);
-  const [main, hosp] = await Promise.all([
-    fetchJSON(isCCS ? qMainCCS(id,year) : qMainCCSR(id)),
-    fetchJSON(isCCS ? qHospCCS(id) : qHospCCSR(id))
-  ]);
-  for (const r of main) {
-    const code = isCCS ? r.ccs_diagnosis_code : r.ccsr_diagnosis_code;
-    ALL_DATA.push({
-      year, category: isCCS ? (CCS_TO_CATEGORY[code]||'Other Injuries') : ccsrToCategory(code),
-      borough: normBorough(r.hospital_county), age: normAge(r.age_group||r.age),
-      ed: normED(r.emergency_department_indicator), count: parseInt(r.cnt)||0
-    });
-  }
-  for (const r of hosp) {
-    HOSPITAL_DATA.push({ year, hospital: r.facility_name, borough: normBorough(r.hospital_county), count: parseInt(r.cnt)||0 });
-  }
-}
-
-async function fetchAllData() {
-  const years = Object.keys(DATASETS).map(Number).sort();
-  const pf = document.getElementById('progressFill'), pt = document.getElementById('progressText');
-  let done = 0;
-  for (let i=0;i<years.length;i+=4) {
-    await Promise.all(years.slice(i,i+4).map(async y => {
-      try { await fetchYear(y); } catch(e) { console.error(`Error ${y}:`,e); }
-      done++; pf.style.width=`${done/years.length*100}%`; pt.textContent=`Loaded ${done} of ${years.length} years...`;
-    }));
-  }
+// Counts are saved in data.json by scripts/build_data.mjs, using the queries above.
+async function loadData() {
+  const d = await fetchJSON('data.json');
+  ALL_DATA = d.main.map(([year,category,borough,age,ed,count])=>({year,category,borough,age,ed,count}));
+  HOSPITAL_DATA = d.hospitals.map(([year,hospital,borough,count])=>({year,hospital:hospital??undefined,borough,count}));
 }
 
 // ============================================================
@@ -1191,7 +1167,7 @@ document.querySelectorAll('.tab-bar button').forEach(btn=>{
 
 async function init() {
   try {
-    await fetchAllData();
+    await loadData();
     const cats=[...new Set(ALL_DATA.map(d=>d.category))].sort();
     const sel=document.getElementById('filterCategory');
     cats.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o);});
