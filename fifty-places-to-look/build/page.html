@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fifty places to look for life</title>
+<meta name="claude:search" content="An interactive presentation ranking the 50 planets around other stars with the best case for hosting life, drawn from NASA's catalog, two habitability catalogs and published research as of December 2026. Each planet has a profile saying why it is on the list, what could rule it out and how its sun would look from the ground. Readers can change the weights and re-rank the list.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="The 50 known planets with the best case for hosting life, profiled and ranked, with a view of each one’s sun from the ground.">
+<link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#111311;--bg2:#1b1e1b;--fg:#f2f3ef;--fg2:#a2a8a1;--line:#3a3f3a;--line2:#262a26;
+--light:#ff6a45;--rock:#5b86ff;--air:#3fd68f;--sure:#b79bff;--reach:#ff6fae;--sun:#ffd23f;--ink:#121412;
+--pad:clamp(16px,4vw,48px);--bar:68px;--top:46px;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg)}
+body{color:var(--fg);font:17px/1.5 'Helvetica Neue',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:var(--bar)}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:2px}
+button{font:inherit;color:inherit;border-radius:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,h3,p,dl,dd,ol,ul{margin:0;padding:0}
+h1{font:400 clamp(1.9rem,3.2vw,2.6rem)/1.05 Gloock,Georgia,serif;text-wrap:balance}
+.ph{display:none}
+h2{font-size:clamp(1.6rem,2.6vw,2.15rem);line-height:1.1;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2:focus{outline:none}
+h3{font-size:17px;line-height:1.3;font-weight:700}
+.finding{font-size:clamp(1.15rem,1.75vw,1.45rem);line-height:1.32;margin-top:12px;max-width:46ch;text-wrap:pretty}
+.lede{color:var(--fg2);margin-top:14px;max-width:66ch;text-wrap:pretty}
+.lede a{color:var(--fg)}
+.small{font-size:14px;line-height:1.45;color:var(--fg2)}
+.top{height:var(--top);display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 var(--pad);font-size:14px;color:var(--fg2)}
+.top a{color:var(--fg2);text-decoration:none;padding:8px 0;white-space:nowrap}
+.top a:hover,.top a[aria-current]{color:var(--fg)}
+.top a[aria-current]{text-decoration:underline;text-underline-offset:5px}
+.top nav{display:flex;gap:22px}
+.scene{display:none}
+.scene.on{display:block}
+.pad{padding:18px var(--pad) 40px}
+.btn{background:none;border:1px solid var(--line);padding:8px 14px;font-size:15px;line-height:1.3;color:var(--fg)}
+.btn:hover{border-color:var(--fg)}
+.btn[aria-pressed=true]{background:var(--fg);color:var(--ink);border-color:var(--fg)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+
+/* opening */
+#start .intro{padding:14px var(--pad) 0}
+#start.on{display:flex;flex-direction:column;min-height:calc(100dvh - var(--top))}
+body.opening{padding-bottom:0}body.opening .bar{display:none}
+@media(min-width:1000px){#start .intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 56px;align-items:start}#start .intro h1{grid-column:1/-1}#start .lede{margin-top:12px}}
+.suns{flex:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:8px 10px;padding:26px var(--pad) 22px;min-height:240px}
+.suns a{display:block;border-radius:50%;flex:none;position:relative}
+.suns a::after{content:"";position:absolute;inset:-6px}
+.suns a:hover,.suns a.hot{outline:3px solid var(--fg);outline-offset:2px}
+.suns .oursun{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--fg);flex:none}
+.suns .oursun i{border-radius:50%;background:#fff4ea;flex:none}
+.floor{background:#ffb571;color:var(--ink);padding:18px var(--pad) 20px;display:flex;gap:14px 40px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.floor p{max-width:74ch;font-size:16px;line-height:1.42}
+.floor .btn,.ground .btn{border-color:var(--ink);color:var(--ink)}
+.floor .btn:hover{background:var(--ink);color:#ffb571}
+
+/* planet scene */
+.sky{position:relative;height:clamp(210px,36dvh,340px);overflow:hidden}
+.disc{position:absolute;border-radius:50%;transform:translate(-50%,-50%)}
+.star{transition:width .7s cubic-bezier(.3,.7,.2,1),height .7s cubic-bezier(.3,.7,.2,1),background-color .7s,left .7s cubic-bezier(.3,.7,.2,1)}
+.ours{background:#fff4ea}
+.sib{border:1.5px solid var(--fg2)}
+.lab{position:absolute;transform:translateX(-50%);font-size:13px;line-height:1.15;color:var(--fg2);text-align:center;white-space:nowrap;bottom:9px}
+.skycap{position:absolute;right:var(--pad);top:50%;transform:translateY(-50%);width:33ch;font-size:15px;line-height:1.45;color:var(--fg);text-wrap:pretty}
+.ground{color:var(--ink);padding:22px var(--pad) 34px;min-height:calc(64dvh - var(--top) - var(--bar));transition:background-color .7s}
+.cols{display:grid;grid-template-columns:minmax(230px,3.1fr) minmax(320px,5.4fr) minmax(250px,3.7fr);gap:26px 48px;max-width:1360px}
+.rank{font-size:15px;margin-bottom:4px}
+.tag{font-size:18px;line-height:1.3;margin:6px 0 18px;text-wrap:balance}
+.txt h3{margin-bottom:3px}
+.txt p{max-width:62ch;text-wrap:pretty}
+.txt p+h3{margin-top:16px}
+.tb{width:100%;border-collapse:collapse;font-size:14px;line-height:1.2}
+.tb td{padding:4px 0}
+.tb td:nth-child(1){width:100px}
+.tb td:nth-child(3){width:62px;text-align:right;font-variant-numeric:tabular-nums}
+.tb i{display:block;height:11px;background:rgba(18,20,18,.17)}
+.tb b{display:block;height:11px;background:var(--ink)}
+.cut{font-size:14px;margin-top:6px}
+.facts{font-size:15px;line-height:1.38;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-content:start}
+.facts dt{font-weight:700}
+
+/* bottom bar */
+.bar{position:fixed;left:0;right:0;bottom:0;height:var(--bar);background:var(--bg);border-top:1px solid var(--line);display:flex;align-items:stretch;z-index:5}
+.bar button.step{background:none;border:0;padding:0 var(--pad) 0 14px;font-size:15px;white-space:nowrap;flex:none;color:var(--fg)}
+.bar button.step:first-child{padding:0 14px 0 var(--pad)}
+.bar button.step:hover{text-decoration:underline;text-underline-offset:3px}
+.bar button.step:disabled{visibility:hidden}
+.strip{flex:1;min-width:0;display:flex;align-items:center;justify-content:safe center;gap:3px;overflow-x:auto;scrollbar-width:none;padding:0 6px}
+.strip::-webkit-scrollbar{display:none}
+.strip a{flex:none;height:56px;min-width:10px;display:grid;place-items:center;border-bottom:3px solid transparent;border-top:3px solid transparent}
+.strip a i{border-radius:50%;display:block}
+.strip a[aria-current]{border-bottom-color:var(--fg)}
+.strip a:hover{border-bottom-color:var(--fg2)}
+
+/* chosen */
+.chartwrap{position:relative;margin-top:16px}
+canvas{display:block;width:100%;touch-action:pan-y}
+.tip{position:absolute;pointer-events:none;background:var(--fg);color:var(--ink);font-size:14px;line-height:1.3;padding:5px 9px;white-space:nowrap;display:none;z-index:3}
+.stepcap{min-height:4.6em;max-width:72ch;margin-top:14px;text-wrap:pretty}
+.stepcap a{color:var(--fg)}
+
+/* tests */
+.testgrid{display:grid;grid-template-columns:minmax(300px,5fr) minmax(360px,7fr);gap:24px 56px;margin-top:22px;align-items:start}
+.test{padding:0 0 15px}
+.test .h{display:flex;align-items:baseline;gap:9px}
+.test .h i{width:12px;height:12px;flex:none}
+.test .h output{margin-left:auto;font-variant-numeric:tabular-nums;font-size:15px}
+.test p{font-size:15px;line-height:1.42;color:var(--fg2);margin:2px 0 4px;text-wrap:pretty}
+.test p a{color:var(--fg)}
+input[type=range]{width:100%;height:26px;margin:0;accent-color:var(--c);background:none}
+.list{position:relative;list-style:none}
+.list li{position:absolute;left:0;right:0;height:23px;display:grid;grid-template-columns:30px 142px 1fr 40px 44px;gap:8px;align-items:center;font-size:14px;transition:transform .55s cubic-bezier(.3,.7,.2,1);line-height:1.5}
+.list li>span{white-space:nowrap}
+.list .n,.list .s,.list .m{text-align:right;font-variant-numeric:tabular-nums;color:var(--fg2)}
+.list .m{color:var(--fg)}
+.list a{text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list a:hover{text-decoration:underline}
+.list .stack{display:flex;height:13px}
+.list .stack b{display:block;height:13px;transition:width .4s}
+.list li.miss{color:var(--fg2)}
+.list li.miss .stack{opacity:.4}
+.cutline{position:absolute;left:0;right:0;font-size:13px;color:var(--fg2);transition:transform .55s}
+
+/* air */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:26px 56px;margin-top:28px;max-width:1240px}
+.two li,.two .it{list-style:none;padding-bottom:14px;text-wrap:pretty}
+.two li p,.it p{color:#cdd1cb}
+.air svg{display:block;width:100%;margin-top:10px;overflow:visible}
+.air svg text{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round;font:13px 'Helvetica Neue',Helvetica,Arial,sans-serif;fill:var(--fg2)}
+.air svg .d{cursor:pointer}
+.prose{max-width:70ch}
+.prose p{margin:0 0 12px;color:#cdd1cb;text-wrap:pretty}
+.prose a,.two a{color:var(--fg)}
+.prose h3{margin:22px 0 4px}
+.prose ul{padding-left:20px;color:#cdd1cb;margin-bottom:12px}
+.prose li{margin-bottom:6px}
+
+/* index */
+dialog{background:var(--bg);color:var(--fg);border:1px solid var(--line);width:min(1080px,calc(100vw - 24px));max-height:calc(100dvh - 40px);padding:20px clamp(16px,3vw,32px) 28px;border-radius:0}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+.dh{display:flex;justify-content:space-between;gap:16px;align-items:baseline;margin-bottom:12px}
+.idx{columns:2;column-gap:44px;list-style:none;margin-top:14px}
+.idx li{break-inside:avoid}
+.idx a{display:grid;grid-template-columns:26px 34px 1fr;gap:8px;align-items:center;text-decoration:none;padding:5px 0;min-height:42px;line-height:1.25}
+.idx a:hover b{text-decoration:underline}
+.idx i{border-radius:50%;display:block;margin:auto}
+.idx span{font-size:14px;color:var(--fg2);display:block}
+.idx .n{font-variant-numeric:tabular-nums;color:var(--fg2);font-size:14px;text-align:right}
+
+@media(max-width:1060px){
+ .cols{grid-template-columns:minmax(210px,1fr) minmax(300px,1.6fr)}
+ .facts{grid-column:1/-1}
+}
+@media(max-width:930px){
+ .ph{display:revert}.wd{display:none}
+ dialog p.ph a{display:inline-block;white-space:nowrap;margin-right:6px}
+ .top nav a:not(.keep){display:none}
+}
+@media(max-width:760px){
+ :root{--bar:62px}
+ .top nav{gap:16px}
+ .sky{height:auto;min-height:0;display:block;padding:4px var(--pad) 0}
+ .skycap{position:static;transform:none;width:auto;font-size:15px}
+ .stage{position:relative;height:218px}
+ .cols{grid-template-columns:1fr;gap:20px}
+ .ground{padding-top:18px}
+ .testgrid,.two{grid-template-columns:1fr}
+ .list li{grid-template-columns:24px 124px 1fr 34px 34px;gap:6px}
+ .idx{columns:1}
+ .bar button.step{padding:0 12px;font-size:22px;min-width:48px}
+ .bar button.step:first-child{padding:0 12px}
+ .bar button.step span{display:none}
+ .strip{justify-content:flex-start}
+ .strip a{min-width:26px}
+ .suns{gap:6px 7px;min-height:200px;padding-top:20px}
+ .floor .btn{width:100%}
+}
+@media(min-width:761px){.stage{position:absolute;inset:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+ <a href="#start" class="keep">Fifty places to look for life</a>
+ <nav aria-label="Sections">
+  <a href="#chosen">How they were chosen</a><a href="#tests">The five tests</a><a href="#index" class="keep" id="openidx"><span class="wd">All 50 planets</span><span class="ph">Contents</span></a><a href="#air">Do they have air?</a><a href="#left-off">Left off</a><a href="#method" class="keep">Method</a>
+ </nav>
+</header>
+<main id="main">
+
+<section class="scene" id="s-start"><div id="start" class="on">
+ <div class="intro">
+  <h1>Fifty places to look for life</h1>
+  <p class="finding">Astronomers know of {{TOTAL}} planets around other stars. {{POOLW}} are small enough and get about the right amount of light, and these 50 have the best case for hosting life.</p>
+  <p class="lede">Nobody has found life on any of them, and no planet here has an atmosphere that scientists agree on. This survey combined <a href="https://exoplanetarchive.ipac.caltech.edu/">NASA’s catalog</a> as of Dec. 24, 2026, two catalogs of potentially habitable planets and {{PAPERS}} published papers, then scored each planet on light, rock, air, measurement and distance. LHS 1140 b, 49 light-years away, came out first.</p>
+ </div>
+ <div class="suns" id="suns" aria-label="The 50 planets’ suns, to scale"></div>
+ <div class="floor"><p id="floorcap">These are the 50 planets’ suns, each at the size and color it would have in that planet’s sky. Forty-two are red dwarfs, small cool stars whose planets have to huddle close to stay warm, so their suns look large and orange. Pick one, or start at No. 1.</p><a class="btn" href="#chosen" style="text-decoration:none;text-align:center">Start the presentation</a></div>
+</div></section>
+
+<section class="scene pad" id="s-chosen">
+ <h2 tabindex="-1">How the 50 were chosen</h2>
+ <div class="btns" id="steps" style="margin-top:14px" role="group" aria-label="Steps in the selection"></div>
+ <p class="stepcap" id="stepcap" aria-live="polite"></p>
+ <div class="chartwrap"><canvas id="scatter" role="img" aria-label="Scatter chart of known planets by width and by the starlight they receive. The 50 chosen planets cluster near Earth, Venus and Mars."></canvas><div class="tip" id="tip"></div></div>
+</section>
+
+<section class="scene pad" id="s-tests">
+ <h2 tabindex="-1">The five tests</h2>
+ <p class="lede" style="margin-top:10px">Each planet earns up to 100 points. The weights are a judgment, so change them and the list re-ranks, here and throughout the presentation. Planets whose existence is disputed lose 25% of their score, and one that its own discoverers call a candidate loses 10%.</p>
+ <div class="btns" id="presets" style="margin-top:16px" role="group" aria-label="Preset weights"></div>
+ <p class="small" id="presetcap" style="margin-top:10px;min-height:2.9em;max-width:80ch" aria-live="polite"></p>
+ <div class="testgrid"><div id="sliders"></div><ol class="list" id="list"></ol></div>
+</section>
+
+<section class="scene" id="s-planet">
+ <div class="sky" id="sky"><p class="skycap" id="skycap"></p><div class="stage" id="stage"></div></div>
+ <div class="ground" id="ground"><div class="cols">
+  <div><p class="rank" id="prank"></p><h2 id="pname" tabindex="-1"></h2><p class="tag" id="ptag"></p><table class="tb" id="ptests"></table><p class="cut" id="pcut"></p></div>
+  <div class="txt"><h3>Why it’s on the list</h3><p id="pwhy"></p><h3>What could rule it out</h3><p id="pdoubt"></p></div>
+  <dl class="facts" id="pfacts"></dl>
+ </div></div>
+</section>
+
+<section class="scene pad air" id="s-air">
+ <h2 tabindex="-1">Do any of them have air?</h2>
+ <p class="lede" style="margin-top:10px">Water can’t stay liquid on a surface without air pressing on it. Red dwarfs give off intense X-ray and ultraviolet light when young, which can strip a small planet bare. The chart compares each planet’s dose of that light with the strength of its gravity, with Earth set at 1. <a href="https://arxiv.org/abs/1702.03386">The formula</a> comes from a 2017 study of which worlds in our solar system kept their air.</p>
+ <div class="chartwrap"><svg id="airplot" role="img" aria-label="Strip chart of 50 planets by air-stripping dose relative to gravity"></svg><div class="tip" id="airtip"></div></div>
+ <p class="small" id="aircap" style="max-width:88ch;margin-top:8px"></p>
+ <div class="two"><div><h3 style="margin-bottom:10px">What the Webb telescope has found so far</h3><ul>
+  <li><p>TRAPPIST-1 b has <a href="https://arxiv.org/abs/2303.14849">little or no atmosphere</a>, and TRAPPIST-1 c <a href="https://arxiv.org/abs/2306.10150">has no thick carbon dioxide one</a>. Both are too hot for this list.</p></li>
+  <li><p>TRAPPIST-1 d <a href="https://arxiv.org/abs/2508.08416">shows no sign of clear air</a> like that of Earth, Venus or Titan.</p></li>
+  <li><p>TRAPPIST-1 e gave <a href="https://arxiv.org/abs/2509.05407">no strong evidence either way</a> in its first four transits, and TRAPPIST-1 f <a href="https://arxiv.org/abs/2608.17207">has no thick hydrogen atmosphere</a>.</p></li>
+  <li><p>LHS 1140 b gave <a href="https://arxiv.org/abs/2406.15136">a weak hint of nitrogen</a>. A 2026 study reported <a href="https://arxiv.org/abs/2607.14326">helium escaping from it</a>, but <a href="https://arxiv.org/abs/2608.19120">four Webb transits</a> showed no lasting signal.</p></li>
+  <li><p>LTT 1445 A b, a hot planet that isn’t on this list, <a href="https://arxiv.org/abs/2611.17300">has no substantial atmosphere</a>, even though its dose is lower than that of {{ABOVE_LTT}} of these 50. The air test here may be too generous. “Stricter air test” on <a href="#tests">the ranking page</a> shows the list with the bar set at that planet.</p></li>
+ </ul></div><div><h3 style="margin-bottom:10px">What comes next</h3><ul>
+  <li><p>Webb is watching <a href="https://arxiv.org/abs/2512.07695">15 paired transits</a> of TRAPPIST-1 e and planet b, which appears airless. The team says that is enough to detect Earth-like air with carbon dioxide on e, if it can filter out the star’s own spots and flares.</p></li>
+  <li><p>The European Space Agency plans to launch <a href="https://www.esa.int/missions/about-us/directorates/science/plato">its Plato telescope</a> in April 2027 to look for small planets around brighter stars, including stars like the Sun.</p></li>
+  <li><p>The Extremely Large Telescope in Chile is due to make <a href="https://elt.eso.org/about/timeline/">its first test observations in 2029</a> and its first science observations in December 2030. Telescopes that size may be able to study the air of planets that don’t cross their stars, including <a href="https://arxiv.org/abs/1711.06177">Ross 128 b</a> and <a href="https://arxiv.org/abs/2212.07332">the two planets of GJ 1002</a>.</p></li>
+  <li><p>Any claim of life will face a high bar. A 2026 review of 11 claimed detections, from the canals of Mars to a gas on K2-18 b, found that <a href="https://arxiv.org/abs/2612.31440">none had ruled out nonliving causes</a>.</p></li>
+ </ul></div></div>
+</section>
+
+<section class="scene pad" id="s-left-off">
+ <h2 tabindex="-1">Well-known planets that didn’t make it</h2>
+ <div class="two" style="margin-top:20px">
+  <div class="it"><h3>K2-18 b</h3><p>It made headlines in 2025, when a team reported <a href="https://arxiv.org/abs/2504.12267">a possible sign of life</a>, a gas that ocean plankton make on Earth. A 2026 study <a href="https://arxiv.org/abs/2603.19803">favored an explanation without it</a>. The planet is 2.4 times as wide as Earth, too big to be bare rock, so it fails the size test. A form of life that floats in deep gas or a hidden ocean would be outside what this survey measures.</p></div>
+  <div class="it"><h3>Kepler-452 b</h3><p>NASA introduced it in 2015 as a larger cousin of Earth, with a <a href="https://arxiv.org/abs/1507.06723">385-day year around a Sun-like star</a>. It ranks 51st. <a href="https://arxiv.org/abs/1803.11307">A 2018 study</a> said it couldn’t be told apart from instrument noise, and <a href="https://arxiv.org/abs/2509.07409">a 2025 study</a> said it could. Without the 25% cut for that dispute, it would rank {{K452}}.</p></div>
+  <div class="it"><h3>Kepler-22 b</h3><p>The Kepler telescope found it in 2011 in <a href="https://arxiv.org/abs/1112.1640">the habitable zone of a Sun-like star</a>. It is at least twice as wide as Earth, too big for the size test.</p></div>
+  <div class="it"><h3>Gliese 581 d and g</h3><p>Both were once celebrated as possible Earths. A 2014 study found that d was <a href="https://arxiv.org/abs/1407.1049">an artifact of the star’s own activity</a> and that g was a side effect of d. A 2024 study confirmed <a href="https://arxiv.org/abs/2407.11520">only three planets</a> there, all too hot.</p></div>
+  <div class="it"><h3>Tau Ceti e and f</h3><p>The star is Sun-like and 12 light-years away. Its planets were <a href="https://arxiv.org/abs/1708.02051">proposed in 2017</a>, but a newer, more precise instrument <a href="https://arxiv.org/abs/2507.07514">hasn’t found conclusive evidence</a> for any of them. Planet f ranks {{TAUF}}.</p></div>
+  <div class="it"><h3>GJ 887 d</h3><p>Confirmed in 2026, it is <a href="https://arxiv.org/abs/2602.08929">the second-closest planet in a habitable zone</a>, 11 light-years away. It weighs at least six times as much as Earth, over the limit of five used here.</p></div>
+  <div class="it"><h3>HD 20794 d</h3><p>It circles a Sun-like star 20 light-years away on <a href="https://arxiv.org/abs/2501.17092">a stretched orbit</a> that carries it in and out of the habitable zone. It weighs nearly six Earths, also over the limit.</p></div>
+  <div class="it"><h3>HD 137010 b</h3><p>It is close to Earth’s size, with <a href="https://arxiv.org/abs/2601.19870">a year of roughly 355 days</a> and about 29% of Earth’s light. It has been seen crossing its star once, in 2017, so it is still a candidate and isn’t in NASA’s list of confirmed planets.</p></div>
+  <div class="it"><h3>Mars, Europa and Enceladus</h3><p>The solar system is outside the scope of this survey. Some of its best prospects have water under ice or rock, where starlight doesn’t matter. A test built on light, like this one, would miss worlds like those around other stars.</p></div>
+ </div>
+</section>
+
+<section class="scene pad" id="s-method">
+ <h2 tabindex="-1">Method and sources</h2>
+ <div class="prose" style="margin-top:14px">
+{{METHOD}}
+ </div>
+</section>
+</main>
+
+<div class="bar" id="bar"><button class="step" id="prev" aria-label="Previous">←<span></span></button><nav class="strip" id="strip" aria-label="The 50 planets, in rank order"></nav><button class="step" id="next" aria-label="Next"><span></span>→</button></div>
+
+<dialog id="idx" aria-labelledby="idxh"><div class="dh"><h2 id="idxh" style="font-size:1.4rem">All 50 planets</h2><button class="btn" id="closeidx">Close</button></div>
+<p class="ph" style="margin:0 0 14px;line-height:2.1"><a href="#start">Start</a> &nbsp; <a href="#chosen">How they were chosen</a> &nbsp; <a href="#tests">The five tests</a> &nbsp; <a href="#air">Do they have air?</a> &nbsp; <a href="#left-off">Left off</a> &nbsp; <a href="#method">Method</a></p>
+<div class="btns" id="filters" role="group" aria-label="Filter the list"></div><p class="small" id="filtercap" style="margin-top:8px"></p><ol class="idx" id="idxlist"></ol></dialog>
+
+<script id="data" type="application/json">{{DATA}}</script>
+<script>
+{{SCRIPT}}
+</script>
+</body>
+</html>
