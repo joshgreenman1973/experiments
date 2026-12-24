@@ -1,0 +1,6 @@
+// node marble_render.js outdir WxH supersample start end step   (frames)   |   outdir WxH sup @t1,t2,...  (stills at those seconds)
+const {chromium}=require('playwright'),sv=require('./serve.js'),fs=require('fs');(async()=>{const [out,wh,sup,a,b,st]=process.argv.slice(2);const [w,h]=wh.split('x').map(Number);fs.mkdirSync(out,{recursive:true});const S=await sv.start();
+const B=await chromium.launch({channel:'chromium',args:['--use-gl=angle','--use-angle=metal','--ignore-gpu-blocklist']});const p=await B.newPage();p.on('console',m=>console.log(m.text().slice(0,900)));p.on('pageerror',e=>console.log('ERR',e.message.slice(0,1500)));await p.goto(`http://localhost:${S.port}/marble.html`);await p.evaluate(([w,h,s])=>setup(w,h,s),[w,h,+sup]);
+const L=a[0]==='@'?a.slice(1).split(',').map(t=>Math.round(t*24)):[];if(!L.length)for(let i=+a;i<+b;i+=+st)L.push(i);const t0=Date.now();let n=0;
+for(const i of L){const f=`${out}/${String(i).padStart(5,'0')}.jpg`;if(a[0]!=='@'&&fs.existsSync(f))continue;const d=await p.evaluate(i=>frame(i),i);fs.writeFileSync(f+'.tmp',Buffer.from(d,'base64'));fs.renameSync(f+'.tmp',f);n++}
+console.log(`done ${n} frames, ${((Date.now()-t0)/Math.max(n,1)).toFixed(0)} ms each`);await B.close();S.close()})()
