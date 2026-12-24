@@ -2,11 +2,11 @@
 
 ## Overview
 
-This dashboard tracks conditions in New York City jails operated by the Department of Correction (DOC), with a focus on population, violence, staffing, medical access and in-custody deaths. Data is updated automatically via NYC Open Data APIs and a daily news scanner.
+This dashboard tracks conditions in New York City jails operated by the Department of Correction (DOC), with a focus on population, violence, staffing, medical access and in-custody deaths. Data is updated automatically via NYC Open Data APIs; deaths are compiled from city notices and news reports.
 
 ## Data sources
 
-### Automated (updated daily via scheduled task)
+### Automated (updated by script)
 
 | Metric | Source | Dataset ID | API endpoint | Update lag |
 |---|---|---|---|---|
@@ -101,7 +101,7 @@ This matches how DOC officially reports its population. The vast majority of peo
 The incident datasets (assaults, fights, stabbings) are incident-level records with date fields. The update script only includes **complete months** -- it excludes the current partial month to avoid showing artificially low counts. Once a month ends, its data typically appears in the API within 2-4 weeks.
 
 ### Current year deaths
-Deaths in the current year are tracked via a daily automated news scan. They are stored separately in `currentYear.deaths` and dynamically merged into charts and the "Their names" section at render time. At year-end, these must be manually moved to the `historical` and `individuals` arrays.
+Deaths in the current year are compiled from Department of Correction notices, news reports and the Vera Institute of Justice's list. Causes come from the Board of Correction once the medical examiner has ruled; until then they read "Unknown." They are stored separately in `currentYear.deaths` and dynamically merged into charts and the "Their names" section at render time. At year-end, these must be manually moved to the `historical` and `individuals` arrays.
 
 ## Automation
 
@@ -111,7 +111,7 @@ Deaths in the current year are tracked via a daily automated news scan. They are
 - `doc-dashboard/deaths-data.json` (death tracker data used by dashboard)
 - `rikers-death-tracker/data.json` (standalone death tracker)
 
-The script is invoked daily by the `rikers-death-check` scheduled task, which also scans news for new deaths.
+The script is run by the `rikers-death-check` task, which also scans news for new deaths.
 
 ### What the script does NOT update
 - Historical monthly population (the live dataset is a snapshot, not a time series -- discharged people are removed)
@@ -140,6 +140,6 @@ Dataset `7479-ugqb` is a **live daily snapshot**: it contains one row per person
 1. **Population backfill**: Cannot automatically fill in past months' population from the live dataset. Depends on Comptroller Dashboard for historical time series.
 2. **Use of force**: The aggregate dataset on Open Data required by Local Law 33 of 2016 (`2wuc-x56b`, "Local Law 33 - Security Indicators Report") has been abandoned since 2021. Use-of-force data comes from the Comptroller Dashboard and must be updated manually.
 3. **Staffing**: No Open Data time series for sick rates or medically restricted staff. Current values are quarterly snapshots from the Comptroller Dashboard.
-4. **Death identification**: The daily news scanner depends on media coverage. Deaths that are not reported in the press may be missed until official sources (Board of Correction, Comptroller Dashboard) update.
+4. **Death identification**: The count depends on city notices and media coverage. Deaths that are not reported in the press may be missed until official sources (Board of Correction, Comptroller Dashboard) update.
 5. **Incident lag**: Violence data (assaults, fights, stabbings) typically lags 1-2 months behind the current date.
 6. **Year-end rollover**: When a new year begins, current-year deaths must be manually migrated to the historical arrays.
