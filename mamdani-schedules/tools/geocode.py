@@ -71,6 +71,7 @@ QUERY = {
     'Fire Department of New York Headquarters (Brooklyn, NY 11201': '9 MetroTech Center, Brooklyn',
     'Flatbush African Burial Ground (2286 Church Ave': '2286 Church Avenue, Brooklyn',
     'Floyd Bennett Field (3159 Flatbush Ave': 'Floyd Bennett Field',
+    'Herbert Von King Park (670 Lafayette Ave': '670 Lafayette Avenue, Brooklyn',
     'Highbridge Gardens, 1125 University Ave': '1125 University Avenue, Bronx',
     'Jewish Children’s Museum (Broo': '792 Eastern Parkway, Brooklyn',
     'La Marqueta; under the Metro North Viaduct': 'La Marqueta',
