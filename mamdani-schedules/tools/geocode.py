@@ -26,6 +26,9 @@ MANUAL = {
     'Renaissance Albany Hotel (144 State St, Albany, NY 12207, United States)': {'status': 'away', 'label': 'Albany'},
     'Albany Hilton, Governor’s  Ballroom, 40 Lodge St, Albany, NY 12207': {'status': 'away', 'label': 'Albany'},
     'Albany Hilton, Governor’s Ballroom, 40 Lodge St, Albany, NY 12207': {'status': 'away', 'label': 'Albany'},
+    # GeoSearch does not know this house number and returned 518 Brook Ave. This point is the city's own
+    # location for 690 Brook Ave. in 311 records (NYC Open Data erm2-nwe9), between E. 152nd and E. 153rd Sts.
+    '690 Brook Ave, Bronx, NY 10455': {'status': 'ok', 'label': '690 BROOK AVENUE, Bronx, NY, USA', 'boro': 'Bronx', 'lat': 40.81768, 'lon': -73.913368},
 }
 
 # Street corners. GeoSearch does not read intersections; these points are where the two
@@ -63,6 +66,7 @@ QUERY = {
     # The geocoder matched these to the wrong place; queried by the street address instead.
     '1199SEIU Funds Headquarters (498 7th Ave, New York, NY': '498 7th Avenue, Manhattan',
     '9/11 Memorial & Museum (180': '180 Greenwich Street, Manhattan',
+    '350 6th Ave': '350 6 Avenue, Manhattan',
     'Archbishop’s Residence, 452 Madison Ave': '452 Madison Avenue, Manhattan',
     'BK Public Library Cortelyou Branch': '1305 Cortelyou Road, Brooklyn',
     'Baitul Mamur Mosque and Community Center (1033 Glenmore Ave': '1033 Glenmore Avenue, Brooklyn',
