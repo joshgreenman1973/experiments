@@ -6,16 +6,24 @@ already in data/raw and do not change.
 
 A download that comes back as an error page or near-empty stops the script.
 """
-import datetime as dt, pathlib, sys, urllib.request
+import datetime as dt, pathlib, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data/raw"
-UA = {"User-Agent": "Mozilla/5.0 (Beyond the Rent data refresh)"}
 YEAR = dt.date.today().year
 
 
 def get(url, dest, min_bytes=5000):
-    data = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180).read()
+    # Plain curl with its own default name: since mid-December 2026 eia.gov has answered
+    # 403 to scripts that send a custom User-Agent, while curl's own is accepted.
+    for attempt in range(3):
+        r = subprocess.run(["curl", "-sSfL", "-m", "180", url], capture_output=True)
+        if r.returncode == 0:
+            break
+        time.sleep(5 * (attempt + 1))
+    else:
+        raise RuntimeError(f"download failed: {url}: {r.stderr.decode().strip()}")
+    data = r.stdout
     if len(data) < min_bytes or data[:15].lower().startswith(b"<!doctype html"):
         sys.exit(f"bad download ({len(data)} bytes) from {url}")
     dest.parent.mkdir(parents=True, exist_ok=True)
