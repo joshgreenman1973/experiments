@@ -22,3 +22,7 @@ The Earth is 1.5 centimeters wide on the same windowsill, and every distance and
 ## Fifty places to look for life
 
 `fifty_build.py <path to fifty-places-to-look/index.html>` turns that standalone page into `fifty-places.js`, the last section of this page. Edit the standalone page, not the generated file, then rebuild.
+
+## What's out there? (glossary)
+
+The entries are in `src/glossary_data.js` and the drawings and layout are in `src/glossary_ui.js`. Run `glossary_build.py` to join them into `glossary.js`. Styles are in `glossary.css`.
