@@ -1,4 +1,6 @@
-# Everything, from a windowsill
+# How Big Is Space?
+
+First titled “Everything, from a windowsill,” which is still the folder’s name.
 
 A 2:43 narrated film: one continuous zoom across 43 powers of ten, rendered entirely from code (WebGL2, headless Chromium).
 
@@ -10,7 +12,7 @@ Rebuild: set `WS_WORK` to a working folder with the source data in `dl/`, then r
 - `timeline.py` camera schedule and narration cues; `score.py` music and sound
 - Sources: PDB 4HHB, HYG v4.1 stars, Natural Earth, NYC borough boundaries, GeoNames (all-the-cities), NASA imagery (three-globe), Kokoro v0.19 voice via sherpa-onnx 1.12.26
 
-## Second film: "The Earth, as a marble"
+## Second film: "If the Earth Were a Marble"
 
 The Earth is 1.5 centimeters wide on the same windowsill, and every distance and width is divided by the same number (12,742 km to 1.5 cm). 2:40, 24 frames a second, 3,840 frames.
 
@@ -26,3 +28,5 @@ The Earth is 1.5 centimeters wide on the same windowsill, and every distance and
 ## What's out there? (glossary)
 
 The entries are in `src/glossary_data.js` and the drawings and layout are in `src/glossary_ui.js`. Run `glossary_build.py` to join them into `glossary.js`. Styles are in `glossary.css`.
+
+Titles are set in Gloock (`data/fonts/g4.woff2`, from Google Fonts). `page.css` styles the page and `glossary.css` the glossary.

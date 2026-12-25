@@ -1,4 +1,4 @@
-# script and voice for the second film, "The Earth, as a marble"
+# script and voice for the second film, "If the Earth Were a Marble"
 from common import *; import sherpa_onnx, soundfile as sf, json, sys
 L=[
 "Put the Earth on a windowsill, and shrink it until it's a marble, just over half an inch wide.",

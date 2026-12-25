@@ -1,4 +1,4 @@
-// "The Earth, as a marble": the first film's city and sky, plus a movable focus point and a set of balls drawn to scale.
+// "If the Earth Were a Marble": the first film's city and sky, plus a movable focus point and a set of balls drawn to scale.
 // Units are metres of model New York. One Earth = 1.5 cm, so 1 m here is SC metres out there.
 const SC=12742e3/.015, km=1e3/SC, LYm=9.4607e15/SC, AUm=1.495979e11/SC;
 const uv2=(u,v,z)=>[Uu[0]*u+Vv[0]*v,Uu[1]*u+Vv[1]*v,z];
