@@ -19,7 +19,10 @@ css=sub(css,[(':root{--bg',':host{display:block;--bg',1),(':root{--bar',':host{-
  ('h1,h2,h3,p,','h2,h3,p,',1),('\nh1{font:','\n.h1{font:',1),('#start .intro h1{','#start .intro .h1{',1)])
 css=css.replace('\nh2{','\nh2:not(.h1){',1)
 html=sub(html,[('<h1>','<h2 class="h1">',1),('</h1>','</h2>',1),('<main id="main">','<div id="main">',1),('</main>','</div>',1)])
-js=sub(js,[("JSON.parse(document.getElementById('data').textContent)",'DATA',1),
+# The query string and downloads don't work inside the hosted page, so it copies a top 10 and has no download button.
+html=sub(html,[('  <button class="btn" id="downloadrank">Download CSV</button>\n','',1)])
+js=js.replace(re.search(r"\$\('downloadrank'\)\.onclick=function\(\)\{.*?\n\};\n",js,re.S).group(0),'')
+js=sub(js,[('/^https?:$/.test(location.protocol)','false',1),('document.documentElement.style.setProperty','HOST.style.setProperty',1),("JSON.parse(document.getElementById('data').textContent)",'DATA',1),
  ('document.getElementById(i)','R.getElementById(i)',1),('getComputedStyle(document.documentElement)','getComputedStyle(HOST)',1),
  ('document.querySelectorAll(','R.querySelectorAll(',2),('document.querySelector(','R.querySelector(',1),
  ('document.body.classList',"$('app').classList",1),
