@@ -65,7 +65,7 @@ details.credits p{margin:6px 0 0;line-height:1.5}
 
   <section class="fig" aria-labelledby="skycap">
     <div class="bar">
-      <label>Season <select id="season" aria-label="Season"></select></label>
+      <label>Season <select id="season" disabled aria-label="Season"></select></label>
       <div class="chips" id="boroughs" role="group" aria-label="Borough"></div>
     </div>
     <div class="figcap">
@@ -86,9 +86,9 @@ details.credits p{margin:6px 0 0;line-height:1.5}
     <h2 id="nighttitle"></h2>
     <p class="say" id="nightsay"></p>
     <div class="nightnav">
-      <button id="prev" type="button">Previous night</button>
-      <button id="next" type="button">Next night</button>
-      <button id="biggest" type="button">Biggest night of the season</button>
+      <button id="prev" disabled type="button">Previous night</button>
+      <button id="next" disabled type="button">Next night</button>
+      <button id="biggest" disabled type="button">Biggest night of the season</button>
     </div>
     <div class="big-gap"></div>
     <div class="split" style="margin-top:22px">
@@ -630,12 +630,15 @@ function foot(){
 }
 
 // ---------- state ----------
+let selection = 0;
 async function pick(key, i, push=true){
-  const changed = key !== S.key;
-  S.key = key; await season(key); await curves(key);
+  const request = ++selection;
+  await season(key); await curves(key);
+  if (request !== selection) return;
+  S.key = key;
   const D = S.seasons[key];
   S.i = Math.max(0, Math.min(D.dates.length - 1, i));
-  if (changed) $('#season').value = key;
+  $('#season').value = key;
   captions(); drawSky(); renderNight(); drawGrids();
   $('#readout').innerHTML = nightLine(S.i);
   if (push) history.replaceState(null, '', `#${key}/${D.dates[S.i]}/${S.code}`);
@@ -660,7 +663,6 @@ async function init(){
     const D = await season(ev.target.value), bc = D.birdcast[S.code].night.map(v => v ?? -1);
     pick(ev.target.value, bc.indexOf(Math.max(...bc)));
   };
-  boroughChips();
   await season(S.index.seasons[0].key);
   const start = opening();
   foot();
@@ -669,6 +671,8 @@ async function init(){
   let key = start.key, i = start.i;
   if (hk && S.seasons[hk]) { key = hk; const j = S.seasons[hk].dates.indexOf(hd); if (j >= 0) i = j; }
   await pick(key, i, !!hk);
+  boroughChips();
+  $('#season').disabled = $('#biggest').disabled = false;
 }
 $('#prev').onclick = () => pick(S.key, S.i - 1);
 $('#next').onclick = () => pick(S.key, S.i + 1);
@@ -678,7 +682,11 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'ArrowLeft' && S.i > 0) pick(S.key, S.i - 1);
   if (ev.key === 'ArrowRight' && !$('#next').disabled) pick(S.key, S.i + 1);
 });
-let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { drawSky(); drawCurve(); drawGrids(); }, 120); });
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => {
+  // A phone may resize while the season files are still downloading.
+  if (S.i == null) return;
+  drawSky(); drawCurve(); drawGrids();
+}, 120); });
 init().catch(err => { $('#finding').textContent = 'The data did not load. Try reloading the page.'; console.error(err); });
 })();
 </script>
