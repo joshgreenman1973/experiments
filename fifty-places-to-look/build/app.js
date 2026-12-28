@@ -27,15 +27,39 @@ function pct(s){return Math.round(s*100)+'%'}
 function ly(d){return d<10?d.toFixed(1):fmt(Math.round(d))}
 
 /* ---- opening: every sun at one scale ---- */
+// Sparse, repeatable sky and a shared surface texture. No external image requests.
+function skyTextures(){
+  var c=el('canvas'),ctx=c.getContext('2d'),seed=71;
+  function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+  function save(name){document.documentElement.style.setProperty(name,'url('+c.toDataURL()+')')}
+  c.width=c.height=600;
+  for(var i=0;i<240;i++){
+    ctx.fillStyle='rgba(212,229,255,'+(.12+rand()*.48)+')';
+    ctx.beginPath();ctx.arc(rand()*600,rand()*600,.3+rand()*.67,0,Math.PI*2);ctx.fill();
+  }
+  save('--stars');
+  c.width=c.height=128;
+  for(var j=0;j<128*128;j++){
+    ctx.fillStyle=rand()>.5?'#fffee8':'#983500';ctx.globalAlpha=rand()*.12;ctx.fillRect(j%128,Math.floor(j/128),1,1);
+  }
+  save('--grain');
+}
+skyTextures();
+var sunIntro=$('floorcap').innerHTML;
+function resetSunCaption(){$('floorcap').innerHTML=sunIntro}
+$('suns').addEventListener('mouseleave',resetSunCaption);
+$('suns').addEventListener('focusout',resetSunCaption);
 function drawSuns(){
+  resetSunCaption();
   var box=$('suns'),w=innerWidth,h=box.clientHeight-48,cw=box.clientWidth-(w>760?96:32),gap=w>760?10:7,u;
-  var ws=P.map(function(p){return p.sun});
+  var profiles=order.filter(function(p){return p.id});
+  var ws=profiles.map(function(p){return p.sun});
   var fill=1;function rowsH(u){var x=0,rh=0,t=0;[0].concat(ws).forEach(function(s,i){var d=i?s*u:u+138;if(x+d>cw){t+=rh+gap;x=0;rh=0}x+=d+gap;rh=Math.max(rh,i?d:u)});fill=x/cw;return t+rh}
   for(u=36;u>7;u-=.25)if(rowsH(u)<=Math.max(h,w>760?250:230)&&fill>.6)break;
   box.innerHTML='';
   var o=el('span','oursun','<i style="width:'+u+'px;height:'+u+'px"></i>Our Sun, from Earth');box.appendChild(o);
-  order.filter(function(p){return p.id}).forEach(function(p){
-    var a=el('a');a.href='#'+p.id;a.style.cssText='width:'+p.sun*u+'px;height:'+p.sun*u+'px;background:'+p.col;
+  profiles.forEach(function(p){
+    var a=el('a');a.href='#'+p.id;a.style.cssText='width:'+p.sun*u+'px;height:'+p.sun*u+'px;background-color:'+p.col;
     a.setAttribute('aria-label','No. '+p.r+', '+p.n+': its sun looks '+p.sun.toFixed(1)+' times as wide as ours');
     var on=function(){$('floorcap').innerHTML='<b>No. '+p.r+', '+p.n+'.</b> '+p.tag+'. Its sun would look '+p.sun.toFixed(1)+' times as wide as ours. It is '+ly(p.d)+' light-years away.'};
     a.addEventListener('mouseenter',on);a.addEventListener('focus',on);box.appendChild(a)});
@@ -92,8 +116,8 @@ function facts(p){
 function showPlanet(p){
   drawSky(p);
   $('ground').style.backgroundColor=shade(p.col,.76+.24*Math.max(0,Math.min(1,(p.S-.25)/1.1)));
-  $('prank').innerHTML='No. '+p.r+' of 50, with '+p.s.toFixed(1)+' points'+(isPub()?'':' (<a href="#tests">your weights</a>)');
-  if(p.r>50)$('prank').innerHTML='No. '+p.r+', <a href="#tests">by your weights</a>';
+  $('prank').innerHTML='No. '+p.r+' of '+(isPub()?P.length:ALL.length)+', with '+p.s.toFixed(1)+' points'+
+    (isPub()?'':' (<a href="#tests">published rank '+p.pub+'</a>)');
   $('pname').textContent=p.n;$('ptag').textContent=p.tag;$('pwhy').innerHTML=p.why;$('pdoubt').innerHTML=p.doubt;
   $('ptests').innerHTML=KEYS.map(function(k){var v=part(p,k);return '<tr><td>'+NAME[k]+'</td><td><i><b style="width:'+(v*100)+'%"></b></i></td><td>'+Math.round(v*W[k])+' of '+W[k]+'</td></tr>'}).join('');
   $('pcut').textContent=p.dock<1?'Total cut by '+Math.round((1-p.dock)*100)+'% for doubt that it exists.':'';
@@ -156,7 +180,11 @@ air:'Gravity against <a href="#air">the air-stripping light</a> from its star. Z
 sure:'Full marks if both width and mass have been measured. Only six of the 50 qualify.',
 reach:'How close it is. Planets beyond about 1,000 light-years get nothing, because nobody can check them soon.'};
 KEYS.forEach(function(k){var d=el('div','test','<div class="h"><i style="background:'+COL[k]+'"></i><h3><label for="w-'+k+'">'+NAME[k]+'</label></h3><output id="o-'+k+'"></output></div><p>'+EXPL[k]+'</p><input type="range" id="w-'+k+'" min="0" max="50" step="5" style="--c:'+COL[k]+'">');
-  $('sliders').appendChild(d);d.querySelector('input').addEventListener('input',function(){W[k]=+this.value;update()})});
+  $('sliders').appendChild(d);d.querySelector('input').addEventListener('input',function(){W[k]=+this.value;
+    var empty=KEYS.every(function(key){return !W[key]});
+    if(empty)W[k]=+this.step;
+    update();
+    if(empty)$('rankstatus').textContent='Keep at least one test above zero.'})});
 var PRE=[['As published',BASE,false,'The order used in this presentation.'],
 ['Ignore air',Object.assign({},BASE,{air:0}),false,'If red dwarfs don’t strip their planets as badly as feared, the small planets of the nearest red dwarfs move up.'],
 ['Double the air test',Object.assign({},BASE,{air:40}),false,'Heavier planets and those of warmer stars move up.'],
@@ -164,20 +192,85 @@ var PRE=[['As published',BASE,false,'The order used in this presentation.'],
 ['Ignore distance',Object.assign({},BASE,{reach:0}),false,'Far-off planets of orange stars move up. They may be better homes, but nobody can check them soon.'],
 ['Equal weights',{temp:20,rock:20,air:20,sure:20,reach:20},false,'Every test counts for 20 points.']];
 PRE.forEach(function(p){var b=el('button','btn',p[0]);b.onclick=function(){W=Object.assign({},p[1]);strict=p[2];update()};$('presets').appendChild(b)});
-var RH=25,rows=[],cutEl;
+var RH=25,cutEl;
+var online=/^https?:$/.test(location.protocol);
+function readWeights(){
+  var raw=new URL(location.href).searchParams.get('weights')||'';
+  W=Object.assign({},BASE);strict=false;
+  var parts=raw.split('-'),flag=parts.pop();
+  if(parts.length!==KEYS.length||!/^([01])$/.test(flag))return;
+  var valid=parts.every(function(v){return /^\d{1,2}$/.test(v)&&+v<=50&&+v%5===0});
+  if(!valid||!parts.some(Number))return;
+  KEYS.forEach(function(k,i){W[k]=+parts[i]});strict=flag==='1';
+}
+function rankURL(clean){
+  var url=new URL(location.href);
+  if(clean)url.search='';
+  if(isPub())url.searchParams.delete('weights');
+  else url.searchParams.set('weights',KEYS.map(function(k){return W[k]}).concat(+strict).join('-'));
+  return url;
+}
+function changes(){
+  var box=$('changes');box.textContent='';
+  if(isPub())return;
+  var entered=order.filter(function(p){return p.r<=P.length&&p.pub>P.length});
+  if(!entered.length){box.textContent='The same 50 planets make the cut.';return}
+  function line(label,planets){
+    var row=el('p');
+    row.appendChild(el('strong','',label+' '));
+    planets.forEach(function(p,i){
+      var item=el('span');
+      item.textContent=p.n+' ('+p.pub+' → '+p.r+')'+(i<planets.length-1?',':'');
+      row.appendChild(item);row.appendChild(document.createTextNode(' '));
+    });
+    box.appendChild(row);
+  }
+  line('Into the top 50',entered);
+  line('Out of the top 50',order.filter(function(p){return p.r>P.length&&p.pub<=P.length}));
+}
+if(!online)$('copyrank').textContent='Copy top 10';
+$('copyrank').onclick=async function(){
+  var url=rankURL(true);url.hash='tests';
+  var text=online?url.href:['Fifty places to look for life',KEYS.map(function(k){return NAME[k]+' '+W[k]}).join(', ')+(strict?' (stricter air test)':'')]
+    .concat(order.slice(0,10).map(function(p){return p.r+'. '+p.n+' ('+p.s.toFixed(1)+')'})).join('\n');
+  var field=$('manualcopy');field.hidden=true;
+  try{
+    await navigator.clipboard.writeText(text);
+    $('rankstatus').textContent=online?'Link copied.':'Top 10 copied.';
+  }catch(e){
+    field.hidden=false;field.value=text;field.focus();field.select();
+    $('rankstatus').textContent='Copy the selected text below.';
+  }
+};
+$('downloadrank').onclick=function(){
+  var rows=[['rank','planet','score','published_rank','places_gained','air_test','doubt_multiplier']
+    .concat(KEYS.map(function(k){return NAME[k].toLowerCase()+'_weight'}))];
+  order.forEach(function(p){
+    rows.push([p.r,'"'+p.n.replace(/"/g,'""')+'"',p.s.toFixed(1),p.pub,p.pub-p.r,strict?'strict':'standard',p.dock]
+      .concat(KEYS.map(function(k){return W[k]})));
+  });
+  var csv=rows.map(function(row){return row.join(',')}).join('\r\n')+'\r\n';
+  var a=el('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='fifty-places-'+(isPub()?'published':'custom')+'.csv';a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},30000);
+};
+
 function buildList(){var L=$('list');ALL.forEach(function(p){var li=el('li');li.innerHTML='<span class="n"></span>'+(p.id?'<a href="#'+p.id+'">'+p.n+'</a>':'<span>'+p.n+'</span>')+'<span class="stack">'+KEYS.map(function(k){return '<b style="background:'+COL[k]+'"></b>'}).join('')+'</span><span class="s"></span><span class="m"></span>';p.li=li;L.appendChild(li)});
   cutEl=el('li','cutline','');cutEl.style.cssText='display:block;height:'+RH+'px;padding-top:5px';cutEl.textContent='Below the top 50';L.appendChild(cutEl);L.style.height=((ALL.length+1)*RH+4)+'px';cutEl.style.transform='translateY('+50*RH+'px)'}
 function update(){
   rerank();var tot=KEYS.reduce(function(a,k){return a+W[k]},0)||1,pub=isPub();
   KEYS.forEach(function(k){$('w-'+k).value=W[k];$('o-'+k).textContent=W[k]+(W[k]==1?' point':' points')});
-  var cap='Your own weights. The total is scaled to 100 points.';
+  var cap='Your own weights. The total is scaled to 100 points.'+(strict?' The stricter air test applies.':'');
   [].forEach.call($('presets').children,function(b,i){var p=PRE[i],on=strict==p[2]&&KEYS.every(function(k){return W[k]==p[1][k]});b.setAttribute('aria-pressed',on);if(on)cap=p[3]});
   if(!pub){var o=order.slice(0,3).map(function(p){return p.n});cap+=' The top three are now '+o[0]+', '+o[1]+' and '+o[2]+'.'}
   $('presetcap').textContent=cap;
+  $('rankstatus').textContent='';$('manualcopy').hidden=true;
+  changes();
   ALL.forEach(function(p){var li=p.li,y=(p.r-1+(p.r>50?1:0))*RH,c=li.children;li.style.transform='translateY('+y+'px)';li.className=p.r>50?'miss':'';
     c[0].textContent=p.r;c[3].textContent=p.s.toFixed(1);var mv=p.pub-p.r;c[4].textContent=pub||!mv?'':(mv>0?'↑':'↓')+Math.abs(mv);
     KEYS.forEach(function(k,j){c[2].children[j].style.width=(W[k]*part(p,k)/tot*100*p.dock)+'%'})});
   drawStrip();
+  if(cur==='tests')updateNav(cur);
 }
 
 /* ---- air plot ---- */
@@ -227,12 +320,15 @@ function route(first){
   [].forEach.call(document.querySelectorAll('.top nav a'),function(a){var on=a.getAttribute('href')=='#'+h;if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   document.title=(p?p.n+' | ':h=='start'?'':LABEL[h]+' | ')+'Fifty places to look for life';
   document.body.classList.toggle('opening',h=='start');if(p)showPlanet(p);if(h=='start')drawSuns();if(h=='chosen')goStep(step);if(h=='air')drawAir();
+  updateNav(h);
+  mark(h);
+  if(!first){scrollTo(0,0);var hd=document.querySelector('.scene.on h2');if(hd)hd.focus({preventScroll:true})}
+}
+function updateNav(h){
   var s=seq(),i=s.indexOf(h),nm=function(x){return byId[x]?byId[x].n:LABEL[x]};
   $('prev').disabled=i<=0;$('next').disabled=i>=s.length-1;
   $('prev').firstElementChild.textContent=i>0?' '+nm(s[i-1]):'';$('next').firstElementChild.textContent=i<s.length-1?nm(s[i+1])+' ':'';
   $('prev').setAttribute('aria-label','Previous: '+(i>0?nm(s[i-1]):''));$('next').setAttribute('aria-label','Next: '+(i<s.length-1?nm(s[i+1]):''));
-  mark(h);
-  if(!first){scrollTo(0,0);var hd=document.querySelector('.scene.on h2');if(hd)hd.focus({preventScroll:true})}
 }
 function mark(h){[].forEach.call($('strip').children,function(a){var on=a.dataset.id==h;if(on){a.setAttribute('aria-current','page');var st=$('strip');st.scrollLeft=a.offsetLeft-st.offsetLeft-st.clientWidth/2+a.offsetWidth/2}else a.removeAttribute('aria-current')})}
 function go(d){var s=seq(),i=s.indexOf(cur)+d;if(i>=0&&i<s.length)location.hash=s[i]}
@@ -240,5 +336,16 @@ $('prev').onclick=function(){go(-1)};$('next').onclick=function(){go(1)};
 addEventListener('keydown',function(e){if(dlg.open||e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;if(e.key=='ArrowRight'||e.key=='PageDown'&&0)go(1);if(e.key=='ArrowLeft')go(-1)});
 addEventListener('hashchange',function(){route()});
 var rz;addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){drawStrip();mark(cur);if(byId[cur])drawSky(byId[cur]);if(cur=='start')drawSuns();if(cur=='chosen')drawScatter();if(cur=='air')drawAir()},120)});
-rerank();buildList();update();route(true);
+if(online){
+  function saveWeights(){history.replaceState(history.state,'',rankURL())}
+  $('sliders').addEventListener('change',saveWeights);
+  $('presets').addEventListener('click',saveWeights);
+  addEventListener('popstate',function(){
+    var before=rankURL().href;
+    readWeights();
+    if(before!==rankURL().href){update();route(true)}
+  });
+  readWeights();
+}
+buildList();update();route(true);
 })();
