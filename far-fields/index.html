@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Far Fields</title>
+<meta name="description" content="Pick a country and see the fields, herds and fishing waters that feed it, how dry the soil is there now and who runs short if a harvest fails.">
+<link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="house.css">
+<style>
+:root{--accent:var(--sun);--dry2:#ff6a45;--dry1:#ffab7d;--mid:#e4e6df;--wet1:#7fc4ff;--wet2:#5b86ff;--off:#6d746c;--sea:#3f8fb5;--sun2:#ffab7d}
+.head{padding-bottom:0}.finding{max-width:46ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:22px clamp(16px,4vw,48px) 12px}
+.bar label{font-size:var(--t-small);color:var(--fg2)}
+.bar select{font-size:17px;max-width:240px}
+.crops{display:flex;flex-wrap:wrap;padding-left:1px}.crops .chip{margin:0 0 -1px -1px}
+#map{width:100%;cursor:pointer;touch-action:manipulation}
+.mapwrap{position:relative;padding:0 clamp(0px,2vw,24px)}
+#tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);padding:7px 10px;font-size:14px;line-height:1.35;max-width:250px;display:none}
+.under{padding:6px clamp(16px,4vw,48px) 0}
+.legend{margin:0 0 20px;color:var(--fg2)}.key i{width:11px;height:11px}
+.say{font-size:var(--t-find);line-height:1.35;max-width:62ch;margin:0 0 16px;text-wrap:pretty}
+#strip{display:flex;height:54px;gap:2px;width:100%}
+#strip button{border:0;padding:0 8px;min-width:0;text-align:left;font-size:14px;font-weight:600;overflow:hidden;white-space:nowrap;cursor:pointer;background:var(--bg2);color:var(--fg);border-bottom:5px solid var(--off)}
+#strip button:hover{background:var(--line)}#strip button.on{background:var(--sun);color:#111311}
+#strip span{display:block;font-weight:400}
+.hint{font-size:14px;color:var(--fg2);margin:8px 0 0}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px 56px}
+@media(max-width:820px){.two{grid-template-columns:1fr}}
+input[type=range]{width:100%;accent-color:var(--sun);height:30px}
+.ctl{margin:0 0 14px}.ctl label{display:block;font-size:15px}.ctl b{font-variant-numeric:tabular-nums}
+.ctl select{width:100%;font-size:16px;margin-top:4px}
+.check{display:flex!important;gap:10px;align-items:flex-start;line-height:1.4}.check input{accent-color:var(--sun);width:18px;height:18px;flex:none;margin-top:2px}
+.lrow{display:grid;grid-template-columns:minmax(96px,150px) 1fr 48px;gap:10px;align-items:center;padding:4px 0;font-size:15px}
+.lrow i{display:block;height:14px;background:var(--vermilion)}.lrow.me{color:var(--sun);font-weight:700}.lrow.me i{background:var(--sun)}
+.lrow u{text-decoration:none;text-align:right;font-variant-numeric:tabular-nums}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 44px;margin-top:18px}
+@media(max-width:820px){.three{grid-template-columns:1fr}}
+.orow{display:grid;grid-template-columns:minmax(0,124px) 1fr 44px;gap:8px;align-items:center;font-size:15px;padding:3px 0}
+.orow .ax{position:relative;height:13px}.orow .ax i{position:absolute;top:0;bottom:0}.orow .ax:before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--fg2)}
+.orow u{text-decoration:none;text-align:right;font-variant-numeric:tabular-nums}.orow.feeds span{color:var(--sun);font-weight:700}
+.prose p{max-width:66ch;margin:0 0 14px}
+svg text{font-family:var(--sans);font-size:13px;fill:var(--fg2)}
+.sec{border-top:1px solid var(--line2)}
+#one.on{background:var(--fg);color:var(--bg)}
+[hidden]{display:none!important}
+#plate{display:grid;grid-template-columns:1fr 1fr;gap:26px 56px}.psec h4{margin:0 0 6px}@media(max-width:820px){#plate{grid-template-columns:minmax(0,1fr)}}
+.prow{display:grid;grid-template-columns:minmax(0,170px) 1fr 44px minmax(0,150px);gap:12px;align-items:center;width:100%;background:none;border:0;color:var(--fg);font-size:15px;text-align:left;padding:5px 6px;cursor:pointer;break-inside:avoid}
+.prow:hover{background:var(--bg2)}.prow.on{background:var(--bg2);color:var(--sun)}.prow .tr{height:13px;background:var(--line2);display:block}.prow i{display:block;height:100%;background:var(--orange)}
+.prow b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.prow em{font-style:normal;color:var(--fg2);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:480px){.prow{grid-template-columns:96px 1fr 38px 126px;gap:8px;padding:5px 0}.prow em{font-size:13px}}
+</style></head><body><div class="sheet">
+<div class="strip"><span>Trade, harvests, herds and catches: FAO, mostly 2022–24</span><span>Weather: NASA, through November 2026</span></div>
+<header class="head"><h1>Far Fields</h1>
+<p class="finding">A quarter of the world’s crop calories grow in one country and are used in another.</p>
+<p class="lede">Pick a country. The map goes dark except for the fields that feed it, colored by how dry or wet the soil is there now. It covers 35 crops, nine kinds of seafood, meat, eggs, milk and animal feed.</p></header>
+<div class="bar" id="bar"><label for="who">Feed</label><select id="who"></select><div class="crops" id="groups"></div><select id="one" aria-label="One food"></select></div>
+<div class="mapwrap"><canvas id="map" role="img" aria-label="World map of the fields that supply the chosen country"></canvas><div id="tip"></div></div>
+<div class="under">
+<div class="legend" id="herd" hidden><span class="key"><i style="background:var(--lilac)"></i>where the animals are kept</span></div><div class="legend" id="sea" hidden><span class="key"><i style="background:var(--sea)"></i>where the wild catch was taken; brighter means more</span><span class="key"><i style="background:var(--sun2)"></i>farmed, or caught in rivers and lakes</span></div><div class="legend" id="legend"><span>Soil moisture, November 2026, against the same month since 1981:</span>
+<span class="key"><i style="background:var(--dry2)"></i>driest tenth</span><span class="key"><i style="background:var(--dry1)"></i>dry</span><span class="key"><i style="background:var(--mid)"></i>middle half</span><span class="key"><i style="background:var(--wet1)"></i>wet</span><span class="key"><i style="background:var(--wet2)"></i>wettest tenth</span><span class="key"><i style="background:var(--off)"></i>nothing growing, or no reading</span></div>
+<p class="say" id="say"></p><div id="strip"></div><p class="hint">Each block is the country that grew, raised or caught the food, not the port it shipped from. Click one, or a spot on the map, to cut off that supply.</p></div>
+<section class="sec" style="margin-top:34px"><h2 id="ph"></h2><p class="aside">Bars show the share that came from abroad. The name is the largest outside source. Click a food to map it.</p><div id="plate"></div></section>
+
+<section class="sec"><div class="two"><div>
+<h2 id="fh">Fail a harvest</h2><p class="aside" id="fwhat"></p>
+<div class="ctl"><label for="fg">Growing country</label><select id="fg"></select></div>
+<div class="ctl"><label for="loss"><span id="lossl"></span><b id="lossv"></b></label><input type="range" id="loss" min="5" max="60" step="1" value="20"><button class="chip" id="worst"></button></div>
+<div class="ctl"><label class="check"><input type="checkbox" id="ban"><span>It also stops exporting, as Russia did with wheat in August 2010</span></label></div>
+<p class="say" id="fsay" style="font-size:1.1rem"></p></div>
+<div><h4 id="lh"></h4><div id="losers"></div><p class="hint">The smallest users are left out. This is the first hit only: it does not count reserves, substitutes or buying elsewhere at a higher price.</p></div></div></section>
+
+<section class="sec"><h2>What the weather says about the 2026 harvests</h2>
+<p class="aside" id="oin"></p><div class="three" id="out"></div><p class="hint" id="nof" style="max-width:80ch;margin-top:20px"></p>
+<div class="prose" style="margin-top:30px"><h3>How five large calls compare with reports so far</h3>
+<p>Two hold up. France’s corn crop was called 11% under trend, and the damage looks far worse: in August its farm ministry projected <a href="https://whtc.com/2026/08/14/french-drought-could-halve-maize-crop-deepen-eu-harvest-losses/">a 35% drop from last year</a>. Morocco’s wheat was called 24% above trend, and its cereal harvest came in <a href="https://en.yabiladi.com/articles/details/208758/morocco-s-cereal-harvest-nearly-doubles.html">nearly 70% above the five-year average</a>.</p>
+<p>Two look wrong. Romania’s corn was called 13% under trend, but a consultant in July expected <a href="https://finance.yahoo.com/markets/commodities/articles/wilting-french-maize-shrink-europes-122259321.html">a bigger crop than last year’s</a>. India’s soybeans were called 18% under trend, but processors put the yield at <a href="https://www.rozanaspokesman.com/news/business/181026/indias-soybean-production-to-dip-marginally-by-211-to-10793-lakh.html">981 kilograms a hectare, against 983 last year</a>.</p>
+<p>One is unclear. Kazakhstan’s wheat was called 17% under trend. Output is forecast to fall <a href="https://ukragroconsult.com/en/news/kazakhstan-to-reduce-wheat-production-and-exports-by-more-than-20/">about 22%</a>, but from a record year.</p></div></section>
+
+<section class="sec"><div class="two"><div><h2>How often it has been right</h2><div class="prose"><p>The model saw only earlier years when it predicted each harvest from 2012 to 2024. A warning means it expected a yield at least 5% under trend. It came true if the yield fell more than 10% short.</p><table class="h" id="recs" style="max-width:460px;margin:0 0 18px"></table>
+<p>It also misses a lot. It called the 2012 American corn crop nearly normal, and that crop came in 23% under trend. War, pests and prices are outside what it can see. Treat a warning as a reason to look closer.</p></div></div>
+<div><svg id="sc" viewBox="0 0 620 470" width="100%" role="img" aria-label="Predicted against actual harvests, 2012 to 2024"></svg></div></div></section>
+
+<section class="sec"><div class="prose"><h2>Where the idea comes from</h2>
+<p>Gro Intelligence, founded by Sara Menker in 2012, pulled the world’s crop, weather and trade data into one platform. It raised <a href="https://www.semafor.com/article/06/04/2024/kenyan-ai-data-gro-intelligence-startup-shuts-down">over $125 million</a> and closed in 2024. An analyst quoted by Semafor said it lacked “a single killer core use case.”</p>
+<p>This page takes much of the same kind of public data and asks one question of it. It leaves out prices, lamb and many smaller crops. It has none of Gro’s code or data.</p>
+<h2 style="margin-top:28px">What to be careful about</h2>
+<p>“Uses” includes animal feed, seed and industry as well as food, so crop calories are not the same as calories eaten. Trade is a three-year average, so it won’t show a deal signed last month. Within a country, the map assumes every hectare yields the same and that exports come from all regions equally. The feed figures are the roughest: they split each country’s grain among its animals using typical feeding rates, and leave out grass and hay. Seafood goes to the country whose boats or farms produced it, which is not always whose waters it came from, and the ocean regions are as large as FAO reports them. Fish sold without a named kind is left out. The soil readings are modeled from satellite and station data, not measured by a probe in each field.</p>
+<p>Formulas, sources and every known limit are in the <a href="https://github.com/joshgreenman1973/experiments/blob/main/far-fields/methodology.md">methodology</a>.</p></div></section>
+<footer class="foot">Data: <a href="https://www.fao.org/faostat/en/#data/TM">FAOSTAT trade matrix</a> and <a href="https://www.fao.org/faostat/en/#data/QCL">production</a>, <a href="https://www.fao.org/fishery/en/fishstat">FAO FishStat</a>, <a href="https://power.larc.nasa.gov/">NASA POWER</a>, <a href="https://doi.org/10.6084/m9.figshare.29532806.v1">CROPGRIDS v2</a>, <a href="https://www.fao.org/faostat/en/#data/FBS">food balances</a>, <a href="https://data.apps.fao.org/catalog/dataset/glw">FAO livestock maps</a>, <a href="https://zenodo.org/records/5062513">GGCMI crop calendar</a>, <a href="https://www.naturalearthdata.com/">Natural Earth</a>.</footer>
+</div><script src="app.js"></script></body></html>
