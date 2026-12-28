@@ -83,7 +83,9 @@ function strip(){
 let S=1,W0=0;const X=l=>(l+170)/350*W0,Yy=l=>(78-l)/134*W0*.44;
 function map(){
   const c=$('map');W0=c.parentElement.clientWidth-2*parseFloat(getComputedStyle(c.parentElement).paddingLeft);const H=W0*.44,r=devicePixelRatio||1;c.width=W0*r;c.height=H*r;c.style.height=H+'px';const x=c.getContext('2d');x.scale(r,r);
-  const me=D.iso[who],fi=D.iso[fg];
+  const me=D.iso[who],fi=D.iso[fg],drawn=i=>LAND.some(l=>l[0]===D.iso[i]);
+  const ol=(c,s)=>`<span class="key"><i class="ol" style="border-color:var(--${c})"></i>${s}</span>`;
+  $('lines').innerHTML=(who!==fg&&drawn(who)?ol('fg',`${cap(inS(who))}, the country being fed`):'')+(drawn(fg)?ol('sun',who===fg?`${cap(inS(fg))}, both the country being fed and the supplier you can cut off below`:`${cap(inS(fg))}, the supplier you can cut off below`):'');
   const path=rs=>{x.beginPath();for(const q of rs)q.forEach(([a,b],i)=>i?x.lineTo(X(a),Yy(b)):x.moveTo(X(a),Yy(b)))};
   if(fishy(view)){const mx=Math.max(...Object.values(SRC.sea),.02);x.fillStyle=css('sea');for(const[n,rs]of OCEAN){const s=SRC.sea[n];if(!s||s<.002)continue;x.globalAlpha=.06+.86*(s/mx)**.8*Math.min(1,Math.sqrt(mx/.12));path(rs);x.fill('evenodd')}x.globalAlpha=1}
   for(const[n,rs]of LAND){path(rs);x.fillStyle='#222622';x.fill()}
