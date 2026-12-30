@@ -4,11 +4,18 @@
 
 The figures come from the MTA's [Draft Environmental Impact Statement for the Interborough Express](https://ibx.mta.info/deis/), dated Dec. 30, 2026. Each figure on the page links to the PDF page where it appears. Page labels such as 17-31 are the document's own.
 
-The review covered the executive summary, Chapters 1 through 7 and 9 through 20, and Appendices 2B, 5D, 14C and 14D. Some chapters were searched for figures and not read line by line. Chapter 8 (visual resources), Chapter 21, Appendix 2A and the remaining appendices were not reviewed.
+What was read, by part:
+
+- The executive summary and all 21 chapters were read or searched for figures. Some chapters were not read line by line. In Chapter 8, the text pages were read and most of the shadow drawings were skipped.
+- Appendices 2B, 5D, 14C and 14D were reviewed for figures.
+- Appendices 3A, 3B, 4, 5B-1 to 5B-5, 5B-7, 5C, 5E, 7, 8, 11C, 11F, 11G, 11H, 13, 14A, 14B, 17A and 17B were searched by computer and read in part. Many of their pages are maps, count sheets or model output.
+- In Appendix 2A, six pages were read, including the summary and findings.
+- Appendices 5B-6, 9, 11A, 11B, 11D, 11E and 17C, which total 2,333 pages, were opened, counted and sampled a page or two at a time. They were not reviewed.
+- The Final Scoping Document was searched for dates and comment counts.
 
 ## Checking
 
-Two separate passes pulled the figures from the document. The second was done without access to the first pass's numbers. Differences were settled by returning to the page. Both passes were done by Claude, an AI model; no person has checked every figure.
+Two separate passes pulled the figures from the document. The second was done without access to the first pass's numbers. Differences were settled by returning to the page. Figures from Chapter 8 and Appendix 2A, and the page counts of nine files too large to download, had one pass, read from the page on screen. Both passes were done by Claude, an AI model; no person has checked every figure.
 
 ## Definitions and calculations
 
@@ -19,6 +26,15 @@ Two separate passes pulled the figures from the document. The second was done wi
 - Greenhouse gas reductions are the difference between the totals with and without the line. The tables label vehicle miles as daily, but all four values equal the Brooklyn and Queens weekday totals in Chapter 5A multiplied by 349.53. The page therefore treats the emissions as annual and limited to those two boroughs. That is an inference.
 - Construction employment is in person-years. One person-year is one person working full time for a year.
 - Electricity use is based on peak loads, and the document calls it conservatively high.
+
+## The document itself
+
+- Page counts are PDF pages, including covers and blank pages. They cover the 63 files of the draft statement linked from the project website. The Final Scoping Document, 95 pages, is counted separately.
+- The main document is the executive summary, the contents and Chapters 1 to 21. The word count is a computer count of text in those files, including tables, page headers and contents listings. Chapter 8 is left out because its text could not be extracted.
+- Tables and figures were counted from the list in the contents pages. Appendix tables and figures are not included.
+- The length of the review runs from the MTA's lead agency letter and draft scoping document, Oct. 15, 2025, to the date of the draft statement, Dec. 30, 2026. It leaves out the earlier planning studies. For the Long Island Rail Road third track it runs from the draft scoping document to the date the draft statement was accepted.
+- Commenter counts come from the list in the Final Scoping Document. Each entry was counted once. The document's code 1-1 marks support for the project and 1-2 marks opposition. Entries with neither code raised other subjects. The document reports 118 comments made at the scoping meetings, a different measure.
+- The 328 points in Appendix 11H are places where noise was modeled, and one point can stand for several homes. They are not comparable with the 19,141 homes and equivalent units.
 
 ## Comparison projects
 
