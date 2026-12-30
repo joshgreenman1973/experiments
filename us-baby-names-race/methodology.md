@@ -23,6 +23,16 @@ Source: SSA's state file, `namesbystate.zip`, from the same page, downloaded by 
 
 Small states are thin. Wyoming, 2025: the 50th-ranked name went to 7 girls and 9 boys. Wyoming, 1910: only 23 girls' names and 14 boys' names cleared five babies. The page shows a warning above the charts when a state's 50th-ranked name in its latest year went to fewer than 25 babies of either sex, or when any year lists fewer than 50 names. In those states lower ranks rest on a handful of births and many ties, and top-50 coverage runs high because the uncounted names are missing from the denominator.
 
+## New York City
+
+Built by `build_nyc.py`, which writes `nyc.json`. City counts come from birth certificates, a different source from the Social Security files above.
+
+- **2025 (final) and 2026 (through Dec. 10, provisional):** Health Department release, Dec. 30, 2026: https://www.nyc.gov/site/doh/about/press/pr2026/leah-noah-lead-names-of-2026-newest-new-yorkers.page. It lists five names per sex per year. 2026 is a partial year. The names tied to the news and the 2024-to-2025 jumps are the department's selections.
+- **2021 to 2024:** ranked lists in the department's annual releases (URLs in `build_nyc.py`).
+- **2011 to 2020:** NYC Open Data, Popular Baby Names (`25th-nujf`), counts by mother's ethnicity added together after removing repeated rows. Small groups are left out of the file, so totals run slightly low (Emma, 2021: 426, against 434 in the release) and names a few babies apart could be misordered. The 2021 top fives from the file match the 2021 release, and its No. 1s fit the department's statement that Liam led from 2016 and Emma from 2017.
+- **Births in 2024** are not shown: the department's 2025 release says 65,222, far below 98,389 in 2023 and 97,959 in 2025, without explanation.
+- National ranks beside city ranks (Leah 58, Esther 119) are 2025 places in the Social Security file; the city ranks are also for 2025.
+
 ## Calculations
 
 Done by `build.py` in this folder (`python3 build.py <folder of yobYYYY.txt files> names.json`; it uses whatever run of years the folder holds):
